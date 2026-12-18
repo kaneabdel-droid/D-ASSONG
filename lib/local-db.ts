@@ -1,0 +1,543 @@
+'use client'
+
+import type { DAssongDatabase, AuditEntry } from './types'
+
+const DB_NAME = 'dassong_local_db'
+const DB_VERSION = 1
+const STORE_NAME = 'vault'
+const KEY_MAIN = 'main_database'
+const KEY_DEVICE_ID = 'dassong_device_id'
+const KEY_LICENSE_RAW = 'dassong_license_raw'
+const KEY_LAST_SEEN = 'dassong_last_seen_iso'
+
+export function createSeedDatabase(): DAssongDatabase {
+  const year = new Date().getFullYear()
+  return {
+    version: 1,
+    organisation: {
+      id: 'org-1',
+      nom: 'Association Actions Solidaires du Sahel',
+      sigle: 'A2S-ONG',
+      type_structure: 'ong',
+      regime_sycebnl: 'normal',
+      numero_recepisse: 'N° 01482/MINT/DGAT/DLP',
+      pays: 'Sénégal',
+      devise: 'FCFA',
+      adresse: 'Sacré-Cœur 3, Villa N° 42, Dakar',
+      telephone: '+221 77 500 00 00',
+      email: 'contact@a2s-ong.org',
+      exercice_courant: year,
+    },
+    utilisateurs: [
+      {
+        id: 'u-1',
+        nom_complet: 'Aminata Diallo (Directrice Exécutive)',
+        identifiant: 'admin',
+        telephone: '+221 77 500 00 01',
+        role: 'admin',
+        pin_hash: '1234',
+        actif: true,
+        created_at: `${year}-01-05`,
+      },
+      {
+        id: 'u-2',
+        nom_complet: 'Moussa Ndiaye (RAF / Comptable)',
+        identifiant: 'comptable',
+        telephone: '+221 77 500 00 02',
+        role: 'comptable',
+        pin_hash: '2026',
+        actif: true,
+        created_at: `${year}-01-05`,
+      },
+    ],
+    partenaires: [
+      {
+        id: 'part-1',
+        nom: 'Fondation Développement Durable Afrique',
+        type_partenaire: 'bailleur',
+        pays: 'International',
+        email: 'grants@fdda.org',
+        telephone: '+33 1 42 00 00 00',
+        referent: 'Claire Bernard',
+        notes: 'Bailleur principal Programme Résilience Rurale',
+      },
+      {
+        id: 'part-2',
+        nom: 'Agence Nationale de Formation & Emploi',
+        type_partenaire: 'etat',
+        pays: 'Sénégal',
+        email: 'partenariat@anfe.sn',
+        telephone: '+221 33 800 10 20',
+        referent: 'Ibrahima Sarr',
+        notes: 'Co-financement formations professionnelles',
+      },
+    ],
+    programmes: [
+      {
+        id: 'prog-1',
+        code: 'PRG-01',
+        nom: 'Autonomisation Économique des Femmes & Jeunes',
+        objectif_global: 'Renforcer les capacités entrepreneuriales et la résilience de 1 200 bénéficiaires.',
+        date_debut: `${year}-01-01`,
+        date_fin: `${year + 1}-12-31`,
+        statut: 'en_cours',
+      },
+    ],
+    projets: [
+      {
+        id: 'proj-1',
+        programme_id: 'prog-1',
+        code: 'P-AGRI-26',
+        nom: 'Appui aux Groupements Maraîchers de Niayes',
+        responsable: 'Fatou Fall',
+        zone_intervention: 'Thiès & Louga',
+        date_debut: `${year}-01-15`,
+        date_fin: `${year}-12-20`,
+        budget_total: 45000000,
+        statut: 'en_cours',
+      },
+      {
+        id: 'proj-2',
+        programme_id: 'prog-1',
+        code: 'P-COACH-26',
+        nom: 'Incubation & Coaching Micro-Entreprises Jeunes',
+        responsable: 'Ousmane Diop',
+        zone_intervention: 'Dakar & Kaolack',
+        date_debut: `${year}-03-01`,
+        date_fin: `${year}-11-30`,
+        budget_total: 22000000,
+        statut: 'en_cours',
+      },
+    ],
+    subventions: [
+      {
+        id: 'sub-1',
+        bailleur_id: 'part-1',
+        projet_id: 'proj-1',
+        reference_convention: 'CONV-FDDA-2026-09',
+        intitule: 'Subvention Résilience Maraîchère Niayes',
+        montant_accorde: 40000000,
+        montant_recu: 28000000,
+        date_signature: `${year}-01-10`,
+        date_echeance: `${year}-12-31`,
+        conditions: 'Rapport narratif & financier semestriel SYCEBNL',
+        statut: 'active',
+      },
+      {
+        id: 'sub-2',
+        bailleur_id: 'part-2',
+        projet_id: 'proj-2',
+        reference_convention: 'CONV-ANFE-2026-03',
+        intitule: 'Dotation Programme Coaching Jeunes',
+        montant_accorde: 18000000,
+        montant_recu: 12000000,
+        date_signature: `${year}-02-20`,
+        date_echeance: `${year}-11-30`,
+        conditions: 'Justificatifs de présence aux formations exigés',
+        statut: 'active',
+      },
+    ],
+    lignes_budgetaires: [
+      {
+        id: 'lb-1',
+        projet_id: 'proj-1',
+        exercice: year,
+        code_ligne: '601-ACT',
+        rubrique: 'Intrants & kits maraîchers pour groupements',
+        categorie: 'activites',
+        montant_prevu: 20000000,
+        montant_engage: 12500000,
+        montant_decaisse: 11000000,
+      },
+      {
+        id: 'lb-2',
+        projet_id: 'proj-1',
+        exercice: year,
+        code_ligne: '621-FORM',
+        rubrique: 'Formations techniques & accompagnement terrain',
+        categorie: 'activites',
+        montant_prevu: 10000000,
+        montant_engage: 5400000,
+        montant_decaisse: 4800000,
+      },
+      {
+        id: 'lb-3',
+        projet_id: 'proj-2',
+        exercice: year,
+        code_ligne: '661-PERS',
+        rubrique: 'Honoraires coachs & mentors',
+        categorie: 'personnel',
+        montant_prevu: 12000000,
+        montant_engage: 6000000,
+        montant_decaisse: 5200000,
+      },
+    ],
+    demandes_fonds: [
+      {
+        id: 'df-1',
+        projet_id: 'proj-1',
+        ligne_budgetaire_id: 'lb-2',
+        reference: `DF-${year}-001`,
+        objet: 'Atelier de formation en irrigation goutte-à-goutte (Thiès)',
+        montant_demande: 1850000,
+        demandeur: 'Fatou Fall',
+        beneficiaire_paiement: 'Centre Formation Agro-Thiès',
+        date_demande: `${year}-04-12`,
+        urgence: 'normale',
+        statut: 'approuvee_finance',
+        valide_par: 'Moussa Ndiaye',
+      },
+      {
+        id: 'df-2',
+        projet_id: 'proj-2',
+        ligne_budgetaire_id: 'lb-3',
+        reference: `DF-${year}-002`,
+        objet: 'Session de coaching cohorte 2 — Gestion financière',
+        montant_demande: 950000,
+        demandeur: 'Ousmane Diop',
+        beneficiaire_paiement: 'Cabinet Horizon Coaching',
+        date_demande: `${year}-05-03`,
+        urgence: 'urgente',
+        statut: 'soumise',
+      },
+    ],
+    comptes_tresorerie: [
+      {
+        id: 'cpt-1',
+        code: '5211',
+        intitule: 'Compte Bancaire Projet (CBAO)',
+        type_compte: 'banque',
+        numero_compte: 'SN012 00104 009821445',
+        solde_initial: 5000000,
+        solde_actuel: 24000000,
+      },
+      {
+        id: 'cpt-2',
+        code: '5711',
+        intitule: 'Caisse Menues Dépenses Siège',
+        type_compte: 'caisse',
+        numero_compte: 'CAISSE-01',
+        solde_initial: 500000,
+        solde_actuel: 1250000,
+      },
+    ],
+    mouvements_tresorerie: [
+      {
+        id: 'mv-1',
+        compte_id: 'cpt-1',
+        projet_id: 'proj-1',
+        subvention_id: 'sub-1',
+        date_operation: `${year}-01-20`,
+        type_mouvement: 'encaissement',
+        categorie: 'Subvention d’exploitation',
+        libelle: 'Tranche 1 Convention FDDA-2026-09',
+        reference_piece: 'VIR-FDDA-01',
+        mode_paiement: 'virement',
+        montant: 28000000,
+      },
+      {
+        id: 'mv-2',
+        compte_id: 'cpt-1',
+        projet_id: 'proj-1',
+        date_operation: `${year}-02-15`,
+        type_mouvement: 'decaissement',
+        categorie: 'Achats & fournitures projets',
+        libelle: 'Achat kits d’irrigation pour 10 groupements',
+        reference_piece: 'CHQ-4412',
+        mode_paiement: 'cheque',
+        montant: 11000000,
+      },
+      {
+        id: 'mv-3',
+        compte_id: 'cpt-2',
+        projet_id: 'proj-2',
+        date_operation: `${year}-03-10`,
+        type_mouvement: 'encaissement',
+        categorie: 'Dons et legs',
+        libelle: 'Don individuel mécène local',
+        reference_piece: 'REC-008',
+        mode_paiement: 'wave',
+        montant: 1500000,
+      },
+    ],
+    ecritures_comptables: [
+      {
+        id: 'ec-1',
+        exercice: year,
+        date_ecriture: `${year}-01-01`,
+        journal: 'OD',
+        numero_piece: 'AN-001',
+        compte_sycebnl: '102',
+        libelle_compte: 'Fonds associatifs sans droit de reprise',
+        libelle_ecriture: 'Report fonds associatifs ouverture',
+        debit: 0,
+        credit: 8500000,
+      },
+      {
+        id: 'ec-2',
+        exercice: year,
+        date_ecriture: `${year}-01-20`,
+        journal: 'BQ',
+        numero_piece: 'VIR-FDDA-01',
+        compte_sycebnl: '711',
+        libelle_compte: 'Subventions d’exploitation reçues',
+        libelle_ecriture: 'Encaissement tranche 1 FDDA',
+        debit: 0,
+        credit: 28000000,
+        projet_id: 'proj-1',
+      },
+      {
+        id: 'ec-3',
+        exercice: year,
+        date_ecriture: `${year}-02-15`,
+        journal: 'BQ',
+        numero_piece: 'CHQ-4412',
+        compte_sycebnl: '601',
+        libelle_compte: 'Achats de fournitures et kits projets',
+        libelle_ecriture: 'Acquisition kits irrigation',
+        debit: 11000000,
+        credit: 0,
+        projet_id: 'proj-1',
+      },
+      {
+        id: 'ec-4',
+        exercice: year,
+        date_ecriture: `${year}-03-10`,
+        journal: 'CA',
+        numero_piece: 'REC-008',
+        compte_sycebnl: '754',
+        libelle_compte: 'Dons manuels et mécénat',
+        libelle_ecriture: 'Don mécène local',
+        debit: 0,
+        credit: 1500000,
+        projet_id: 'proj-2',
+      },
+    ],
+    investissements: [
+      {
+        id: 'inv-1',
+        projet_id: 'proj-1',
+        code_immo: 'IMM-2026-01',
+        designation: 'Moto-pompes solaires (lot de 5)',
+        categorie: 'equipement_projet',
+        date_acquisition: `${year}-02-10`,
+        valeur_origine: 6500000,
+        duree_amortissement_ans: 5,
+        amortissement_cumule: 650000,
+        financement: 'Subvention FDDA',
+        localisation: 'Zone Niayes — Thiès',
+        etat: 'neuf',
+      },
+      {
+        id: 'inv-2',
+        projet_id: 'proj-2',
+        code_immo: 'IMM-2026-02',
+        designation: 'Ordinateurs portables salle formation (6 unités)',
+        categorie: 'materiel_informatique',
+        date_acquisition: `${year}-03-05`,
+        valeur_origine: 2700000,
+        duree_amortissement_ans: 3,
+        amortissement_cumule: 450000,
+        financement: 'Fonds propres & ANFE',
+        localisation: 'Siège Dakar',
+        etat: 'bon',
+      },
+    ],
+    dotations_dons: [
+      {
+        id: 'don-1',
+        projet_id: 'proj-2',
+        type_apport: 'don_numeraire',
+        donateur: 'Groupe Sénégalaise de Commerce',
+        date_reception: `${year}-03-10`,
+        valeur_estimee: 1500000,
+        description: 'Soutien financier pour bourses jeunes entrepreneurs',
+        affectation: 'Projet Incubation Jeunes',
+        recu_fiscal_numero: `RF-${year}-001`,
+      },
+      {
+        id: 'don-2',
+        projet_id: 'proj-1',
+        type_apport: 'don_nature',
+        donateur: 'Coopérative Semences du Nord',
+        date_reception: `${year}-03-22`,
+        valeur_estimee: 850000,
+        description: 'Don de 200 kg de semences certifiées oignon & tomate',
+        affectation: 'Groupements Maraîchers Niayes',
+        recu_fiscal_numero: `RF-${year}-002`,
+      },
+    ],
+    activites: [
+      {
+        id: 'act-1',
+        projet_id: 'proj-1',
+        code: 'ACT-F01',
+        type_activite: 'formation',
+        titre: 'Formation en agroécologie & gestion de l’eau',
+        lieu: 'Thiès — Centre Rural',
+        date_debut: `${year}-03-15`,
+        date_fin: `${year}-03-18`,
+        formateur_coach: 'Ing. Mamadou Sow',
+        budget_alloue: 2500000,
+        cout_reel: 2320000,
+        nb_participants_prevus: 45,
+        nb_participants_reels: 48,
+        statut: 'realisee',
+        compte_rendu: '48 responsables de groupements formés avec remise de manuels.',
+      },
+      {
+        id: 'act-2',
+        projet_id: 'proj-2',
+        code: 'ACT-C01',
+        type_activite: 'coaching',
+        titre: 'Coaching individuel Business Model Canvas',
+        lieu: 'Dakar — Incubateur A2S',
+        date_debut: `${year}-04-10`,
+        date_fin: `${year}-05-10`,
+        formateur_coach: 'Awa Mbaye (Coach senior)',
+        budget_alloue: 1800000,
+        cout_reel: 950000,
+        nb_participants_prevus: 30,
+        nb_participants_reels: 28,
+        statut: 'en_cours',
+        compte_rendu: 'Suivi bimensuel de 28 porteurs de projets.',
+      },
+    ],
+    beneficiaires: [
+      {
+        id: 'ben-1',
+        projet_id: 'proj-1',
+        code: 'BEN-001',
+        nom_complet: 'GIE Femmes Vaillantes de Keur Moussa',
+        type_beneficiaire: 'groupement',
+        genre: 'F',
+        telephone: '+221 77 210 11 22',
+        localite: 'Keur Moussa (Thiès)',
+        vulnerabilite: 'Accès limité à l’eau et au crédit',
+        date_inscription: `${year}-02-01`,
+        statut: 'actif',
+      },
+      {
+        id: 'ben-2',
+        projet_id: 'proj-2',
+        code: 'BEN-002',
+        nom_complet: 'Cheikh Tidiane Gueye',
+        type_beneficiaire: 'individu',
+        genre: 'M',
+        telephone: '+221 76 440 88 99',
+        localite: 'Pikine (Dakar)',
+        vulnerabilite: 'Jeune diplômé sans emploi',
+        date_inscription: `${year}-03-12`,
+        statut: 'actif',
+      },
+    ],
+    journal_audit: [
+      {
+        id: 'aud-1',
+        acteur_nom: 'Système D-ASSONG',
+        role: 'admin',
+        action: 'INITIALISATION',
+        entite: 'base_locale',
+        details: 'Initialisation du coffre local IndexedDB D-ASSONG (SYCEBNL)',
+        created_at: new Date().toISOString(),
+      },
+    ],
+  }
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION)
+    req.onupgradeneeded = () => {
+      const db = req.result
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME)
+      }
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+export async function loadDatabase(): Promise<DAssongDatabase> {
+  try {
+    const db = await openDb()
+    const data = await new Promise<DAssongDatabase | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly')
+      const req = tx.objectStore(STORE_NAME).get(KEY_MAIN)
+      req.onsuccess = () => resolve(req.result as DAssongDatabase | undefined)
+      req.onerror = () => reject(req.error)
+    })
+    if (data && data.organisation) return data
+    const seed = createSeedDatabase()
+    await saveDatabase(seed)
+    return seed
+  } catch {
+    return createSeedDatabase()
+  }
+}
+
+export async function saveDatabase(data: DAssongDatabase): Promise<void> {
+  const db = await openDb()
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite')
+    tx.objectStore(STORE_NAME).put(data, KEY_MAIN)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
+export function withAudit(
+  db: DAssongDatabase,
+  acteur: string,
+  role: string,
+  action: string,
+  entite: string,
+  details: string
+): DAssongDatabase {
+  const entry: AuditEntry = {
+    id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    acteur_nom: acteur,
+    role,
+    action,
+    entite,
+    details,
+    created_at: new Date().toISOString(),
+  }
+  return {
+    ...db,
+    journal_audit: [entry, ...db.journal_audit].slice(0, 500),
+  }
+}
+
+export function getOrCreateDeviceId(): string {
+  if (typeof window === 'undefined') return 'DEV-SERVER'
+  let id = window.localStorage.getItem(KEY_DEVICE_ID)
+  if (!id) {
+    const rand = Math.random().toString(36).slice(2, 10).toUpperCase()
+    id = `DEV-${rand}`
+    window.localStorage.setItem(KEY_DEVICE_ID, id)
+  }
+  return id
+}
+
+export function getStoredLicenseKey(): string | null {
+  if (typeof window === 'undefined') return null
+  return window.localStorage.getItem(KEY_LICENSE_RAW)
+}
+
+export function setStoredLicenseKey(rawKey: string): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem(KEY_LICENSE_RAW, rawKey.trim())
+}
+
+export function touchLastSeen(): string | null {
+  if (typeof window === 'undefined') return null
+  const prev = window.localStorage.getItem(KEY_LAST_SEEN)
+  const now = new Date().toISOString()
+  if (!prev || Date.parse(now) >= Date.parse(prev)) {
+    window.localStorage.setItem(KEY_LAST_SEEN, now)
+  }
+  return prev
+}
+

@@ -1,0 +1,286 @@
+'use client'
+
+import { useState } from 'react'
+import { Download, Plus, Trash2 } from 'lucide-react'
+import type { Activite, Beneficiaire, DAssongDatabase } from '@/lib/types'
+import { exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
+
+export function OperationsAndImpactView({
+  mode,
+  db,
+  onUpdate,
+}: {
+  mode: 'activites' | 'beneficiaires' | 'rapports'
+  db: DAssongDatabase
+  onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
+}) {
+  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${db.organisation.devise}`
+
+  // Activités
+  const [actType, setActType] = useState<Activite['type_activite']>('formation')
+  const [actTitre, setActTitre] = useState('')
+  const [actLieu, setActLieu] = useState('')
+  const [actFormateur, setActFormateur] = useState('')
+  const [actBudget, setActBudget] = useState('')
+  const [actPrevus, setActPrevus] = useState('')
+
+  // Bénéficiaires
+  const [benNom, setBenNom] = useState('')
+  const [benType, setBenType] = useState<Beneficiaire['type_beneficiaire']>('individu')
+  const [benGenre, setBenGenre] = useState<Beneficiaire['genre']>('F')
+  const [benTel, setBenTel] = useState('')
+  const [benLoc, setBenLoc] = useState('')
+
+  const addActivite = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!actTitre.trim()) return
+    const item: Activite = {
+      id: `act-${Date.now()}`,
+      projet_id: db.projets[0]?.id || '',
+      code: `ACT-${db.activites.length + 1}`,
+      type_activite: actType,
+      titre: actTitre.trim(),
+      lieu: actLieu.trim() || 'Siège',
+      date_debut: new Date().toISOString().slice(0, 10),
+      date_fin: new Date().toISOString().slice(0, 10),
+      formateur_coach: actFormateur.trim() || 'Interne',
+      budget_alloue: Number(actBudget || 0),
+      cout_reel: 0,
+      nb_participants_prevus: Number(actPrevus || 20),
+      nb_participants_reels: 0,
+      statut: 'planifiee',
+      compte_rendu: '',
+    }
+    onUpdate({ ...db, activites: [item, ...db.activites] }, 'CREATION', 'activite', `${item.type_activite} — ${item.titre}`)
+    setActTitre(''); setActLieu(''); setActFormateur(''); setActBudget(''); setActPrevus('')
+  }
+
+  const addBeneficiaire = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!benNom.trim()) return
+    const item: Beneficiaire = {
+      id: `ben-${Date.now()}`,
+      projet_id: db.projets[0]?.id || '',
+      code: `BEN-${String(db.beneficiaires.length + 1).padStart(3, '0')}`,
+      nom_complet: benNom.trim(),
+      type_beneficiaire: benType,
+      genre: benGenre,
+      telephone: benTel.trim(),
+      localite: benLoc.trim(),
+      vulnerabilite: '',
+      date_inscription: new Date().toISOString().slice(0, 10),
+      statut: 'actif',
+    }
+    onUpdate({ ...db, beneficiaires: [item, ...db.beneficiaires] }, 'CREATION', 'beneficiaire', item.nom_complet)
+    setBenNom(''); setBenTel(''); setBenLoc('')
+  }
+
+  if (mode === 'activites') {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold">Activités — Formations, Accompagnements & Coaching</h1>
+        <form onSubmit={addActivite} className="rounded-xl border border-surface-border bg-surface p-4">
+          <div className="grid gap-3 sm:grid-cols-6">
+            <select value={actType} onChange={(e) => setActType(e.target.value as Activite['type_activite'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <option value="formation">Formation</option>
+              <option value="accompagnement">Accompagnement</option>
+              <option value="coaching">Coaching</option>
+              <option value="atelier">Atelier</option>
+              <option value="sensibilisation">Sensibilisation</option>
+              <option value="distribution">Distribution</option>
+            </select>
+            <input value={actTitre} onChange={(e) => setActTitre(e.target.value)} placeholder="Titre de l’activité *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
+            <input value={actLieu} onChange={(e) => setActLieu(e.target.value)} placeholder="Lieu" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <input value={actFormateur} onChange={(e) => setActFormateur(e.target.value)} placeholder="Formateur / Coach" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <input type="number" value={actBudget} onChange={(e) => setActBudget(e.target.value)} placeholder="Budget (FCFA)" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <input type="number" value={actPrevus} onChange={(e) => setActPrevus(e.target.value)} placeholder="Participants prévus" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+              <Plus className="h-4 w-4" /> Planifier
+            </button>
+          </div>
+        </form>
+
+        <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-surface-border bg-sidebar text-xs uppercase text-foreground-muted">
+              <tr>
+                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Titre</th>
+                <th className="px-4 py-3">Formateur / Coach</th>
+                <th className="px-4 py-3 text-right">Participants</th>
+                <th className="px-4 py-3 text-right">Budget</th>
+                <th className="px-4 py-3">Statut</th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-border">
+              {db.activites.map((a) => (
+                <tr key={a.id}>
+                  <td className="px-4 py-3 font-mono font-semibold text-primary">{a.code}</td>
+                  <td className="px-4 py-3"><span className="rounded-full bg-accent-clair px-2 py-0.5 text-xs font-medium text-primary">{a.type_activite}</span></td>
+                  <td className="px-4 py-3 font-medium">{a.titre} <span className="block text-xs text-foreground-muted">{a.lieu} · {a.date_debut}</span></td>
+                  <td className="px-4 py-3">{a.formateur_coach}</td>
+                  <td className="px-4 py-3 text-right">{a.nb_participants_reels} / {a.nb_participants_prevus}</td>
+                  <td className="px-4 py-3 text-right font-semibold">{fmt(a.budget_alloue)}</td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={a.statut}
+                      onChange={(e) => {
+                        const st = e.target.value as Activite['statut']
+                        onUpdate({ ...db, activites: db.activites.map((x) => (x.id === a.id ? { ...x, statut: st } : x)) }, 'STATUT', 'activite', `${a.code} -> ${st}`)
+                      }}
+                      className="rounded border border-surface-border px-2 py-1 text-xs"
+                    >
+                      <option value="planifiee">Planifiée</option>
+                      <option value="en_cours">En cours</option>
+                      <option value="realisee">Réalisée</option>
+                      <option value="annulee">Annulée</option>
+                    </select>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button onClick={() => onUpdate({ ...db, activites: db.activites.filter((x) => x.id !== a.id) }, 'SUPPRESSION', 'activite', a.code)} className="text-danger">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
+
+  if (mode === 'beneficiaires') {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold">Bénéficiaires & Suivi d’Impact</h1>
+        <form onSubmit={addBeneficiaire} className="rounded-xl border border-surface-border bg-surface p-4">
+          <div className="grid gap-3 sm:grid-cols-6">
+            <input value={benNom} onChange={(e) => setBenNom(e.target.value)} placeholder="Nom complet / Groupement *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
+            <select value={benType} onChange={(e) => setBenType(e.target.value as Beneficiaire['type_beneficiaire'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <option value="individu">Individu</option>
+              <option value="menage">Ménage</option>
+              <option value="groupement">Groupement</option>
+              <option value="cooperative">Coopérative</option>
+              <option value="ecole">École</option>
+              <option value="centre_sante">Centre de santé</option>
+            </select>
+            <select value={benGenre} onChange={(e) => setBenGenre(e.target.value as Beneficiaire['genre'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <option value="F">Féminin / Femmes</option>
+              <option value="M">Masculin</option>
+              <option value="Mixte">Mixte</option>
+            </select>
+            <input value={benTel} onChange={(e) => setBenTel(e.target.value)} placeholder="Téléphone" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <input value={benLoc} onChange={(e) => setBenLoc(e.target.value)} placeholder="Localité" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+              <Plus className="h-4 w-4" /> Inscrire
+            </button>
+          </div>
+        </form>
+
+        <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-surface-border bg-sidebar text-xs uppercase text-foreground-muted">
+              <tr>
+                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Nom / Entité</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Genre</th>
+                <th className="px-4 py-3">Localité</th>
+                <th className="px-4 py-3">Téléphone</th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-border">
+              {db.beneficiaires.map((b) => (
+                <tr key={b.id}>
+                  <td className="px-4 py-3 font-mono font-semibold text-primary">{b.code}</td>
+                  <td className="px-4 py-3 font-medium">{b.nom_complet}</td>
+                  <td className="px-4 py-3">{b.type_beneficiaire}</td>
+                  <td className="px-4 py-3">{b.genre}</td>
+                  <td className="px-4 py-3">{b.localite}</td>
+                  <td className="px-4 py-3">{b.telephone}</td>
+                  <td className="px-4 py-3 text-right">
+                    <button onClick={() => onUpdate({ ...db, beneficiaires: db.beneficiaires.filter((x) => x.id !== b.id) }, 'SUPPRESSION', 'beneficiaire', b.code)} className="text-danger">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
+
+  // Rapports & Statistiques
+  const totalBudget = db.lignes_budgetaires.reduce((s, l) => s + l.montant_prevu, 0)
+  const totalDecaisse = db.lignes_budgetaires.reduce((s, l) => s + l.montant_decaisse, 0)
+  const femmesPct = db.beneficiaires.length
+    ? Math.round((db.beneficiaires.filter((b) => b.genre === 'F').length / db.beneficiaires.length) * 100)
+    : 0
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Statistiques & Rapports d’Activités et Financiers</h1>
+          <p className="text-sm text-foreground-muted">Synthèse exécutive pour Conseils d’Administration, Assemblées Générales et Bailleurs.</p>
+        </div>
+        <button
+          onClick={() => exporterRapportActivitesEtFinancierPDF(db)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+        >
+          <Download className="h-4 w-4" /> Télécharger Rapport Complet (PDF)
+        </button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-surface-border bg-surface p-5">
+          <div className="text-xs uppercase text-foreground-muted">Taux d’absorption budgétaire</div>
+          <div className="mt-2 text-3xl font-bold text-primary">{totalBudget ? Math.round((totalDecaisse / totalBudget) * 100) : 0}%</div>
+          <p className="mt-1 text-xs text-foreground-muted">{fmt(totalDecaisse)} sur {fmt(totalBudget)}</p>
+        </div>
+        <div className="rounded-xl border border-surface-border bg-surface p-5">
+          <div className="text-xs uppercase text-foreground-muted">Part des bénéficiaires Femmes / Groupements F</div>
+          <div className="mt-2 text-3xl font-bold text-secondary">{femmesPct}%</div>
+          <p className="mt-1 text-xs text-foreground-muted">sur {db.beneficiaires.length} bénéficiaires actifs</p>
+        </div>
+        <div className="rounded-xl border border-surface-border bg-surface p-5">
+          <div className="text-xs uppercase text-foreground-muted">Immobilisations nettes</div>
+          <div className="mt-2 text-3xl font-bold">
+            {fmt(db.investissements.reduce((s, i) => s + Math.max(0, i.valeur_origine - i.amortissement_cumule), 0))}
+          </div>
+          <p className="mt-1 text-xs text-foreground-muted">{db.investissements.length} équipements suivis</p>
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-surface-border bg-surface p-5">
+        <h2 className="mb-3 font-semibold">Avancement par Projet</h2>
+        <div className="space-y-4">
+          {db.projets.map((p) => {
+            const lignes = db.lignes_budgetaires.filter((l) => l.projet_id === p.id)
+            const prev = lignes.reduce((s, l) => s + l.montant_prevu, 0)
+            const dec = lignes.reduce((s, l) => s + l.montant_decaisse, 0)
+            const pct = prev ? Math.round((dec / prev) * 100) : 0
+            return (
+              <div key={p.id} className="space-y-1">
+                <div className="flex justify-between text-sm">
+                  <span className="font-medium">{p.code} — {p.nom}</span>
+                  <span className="font-semibold">{pct}% ({fmt(dec)} / {fmt(prev)})</span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
+                  <div className="h-full bg-primary" style={{ width: `${Math.min(100, pct)}%` }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+

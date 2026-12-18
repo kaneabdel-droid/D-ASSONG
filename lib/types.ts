@@ -1,0 +1,233 @@
+export type RoleUtilisateur = 'admin' | 'direction' | 'comptable' | 'chef_projet' | 'bailleur_lecture' | 'agent_terrain'
+
+export interface OrganisationConfig {
+  id: string
+  nom: string
+  sigle: string
+  type_structure: 'association' | 'ong' | 'fondation' | 'reseau'
+  regime_sycebnl: 'normal' | 'smt'
+  numero_recepisse: string
+  pays: string
+  devise: string
+  adresse: string
+  telephone: string
+  email: string
+  exercice_courant: number
+}
+
+export interface UtilisateurLocal {
+  id: string
+  nom_complet: string
+  identifiant: string
+  telephone: string
+  role: RoleUtilisateur
+  pin_hash: string
+  actif: boolean
+  created_at: string
+}
+
+export interface Partenaire {
+  id: string
+  nom: string
+  type_partenaire: 'bailleur' | 'technique' | 'ong_partenaire' | 'mecene' | 'etat'
+  pays: string
+  email: string
+  telephone: string
+  referent: string
+  notes: string
+}
+
+export interface Programme {
+  id: string
+  code: string
+  nom: string
+  objectif_global: string
+  date_debut: string
+  date_fin: string
+  statut: 'planifie' | 'en_cours' | 'cloture'
+}
+
+export interface Projet {
+  id: string
+  programme_id: string
+  code: string
+  nom: string
+  responsable: string
+  zone_intervention: string
+  date_debut: string
+  date_fin: string
+  budget_total: number
+  statut: 'planifie' | 'en_cours' | 'suspendu' | 'cloture'
+}
+
+export interface Subvention {
+  id: string
+  bailleur_id: string
+  projet_id: string
+  reference_convention: string
+  intitule: string
+  montant_accorde: number
+  montant_recu: number
+  date_signature: string
+  date_echeance: string
+  conditions: string
+  statut: 'negotiation' | 'active' | 'cloturee'
+}
+
+export interface LigneBudgetaire {
+  id: string
+  projet_id: string
+  exercice: number
+  code_ligne: string
+  rubrique: string
+  categorie: 'personnel' | 'equipement' | 'activites' | 'fonctionnement' | 'suivi_evaluation'
+  montant_prevu: number
+  montant_engage: number
+  montant_decaisse: number
+}
+
+export interface DemandeFonds {
+  id: string
+  projet_id: string
+  ligne_budgetaire_id: string
+  reference: string
+  objet: string
+  montant_demande: number
+  demandeur: string
+  beneficiaire_paiement: string
+  date_demande: string
+  urgence: 'normale' | 'urgente' | 'critique'
+  statut: 'brouillon' | 'soumise' | 'validee_technique' | 'approuvee_finance' | 'decaissee' | 'rejetee'
+  motif_rejet?: string
+  valide_par?: string
+}
+
+export interface CompteTresorerie {
+  id: string
+  code: string
+  intitule: string
+  type_compte: 'caisse' | 'banque' | 'mobile_money'
+  numero_compte: string
+  solde_initial: number
+  solde_actuel: number
+}
+
+export interface MouvementTresorerie {
+  id: string
+  compte_id: string
+  projet_id: string
+  subvention_id?: string
+  demande_fonds_id?: string
+  date_operation: string
+  type_mouvement: 'encaissement' | 'decaissement'
+  categorie: string
+  libelle: string
+  reference_piece: string
+  mode_paiement: 'especes' | 'virement' | 'cheque' | 'wave' | 'orange_money' | 'autre'
+  montant: number
+}
+
+export interface EcritureComptable {
+  id: string
+  exercice: number
+  date_ecriture: string
+  journal: 'AC' | 'VT' | 'BQ' | 'CA' | 'OD'
+  numero_piece: string
+  compte_sycebnl: string
+  libelle_compte: string
+  libelle_ecriture: string
+  debit: number
+  credit: number
+  projet_id?: string
+}
+
+export interface Investissement {
+  id: string
+  projet_id: string
+  code_immo: string
+  designation: string
+  categorie: 'terrain' | 'batiment' | 'materiel_transport' | 'materiel_informatique' | 'mobilier' | 'equipement_projet'
+  date_acquisition: string
+  valeur_origine: number
+  duree_amortissement_ans: number
+  amortissement_cumule: number
+  financement: string
+  localisation: string
+  etat: 'neuf' | 'bon' | 'a_reparer' | 'reforme'
+}
+
+export interface DotationDon {
+  id: string
+  projet_id: string
+  partenaire_id?: string
+  type_apport: 'don_numeraire' | 'don_nature' | 'dotation_fonds_associatif' | 'subvention_equipement' | 'mecenat_competence'
+  donateur: string
+  date_reception: string
+  valeur_estimee: number
+  description: string
+  affectation: string
+  recu_fiscal_numero: string
+}
+
+export interface Activite {
+  id: string
+  projet_id: string
+  code: string
+  type_activite: 'formation' | 'accompagnement' | 'coaching' | 'atelier' | 'sensibilisation' | 'distribution'
+  titre: string
+  lieu: string
+  date_debut: string
+  date_fin: string
+  formateur_coach: string
+  budget_alloue: number
+  cout_reel: number
+  nb_participants_prevus: number
+  nb_participants_reels: number
+  statut: 'planifiee' | 'en_cours' | 'realisee' | 'annulee'
+  compte_rendu: string
+}
+
+export interface Beneficiaire {
+  id: string
+  projet_id: string
+  code: string
+  nom_complet: string
+  type_beneficiaire: 'individu' | 'menage' | 'groupement' | 'cooperative' | 'ecole' | 'centre_sante'
+  genre: 'F' | 'M' | 'Mixte'
+  telephone: string
+  localite: string
+  vulnerabilite: string
+  date_inscription: string
+  statut: 'actif' | 'sorti' | 'suspendu'
+}
+
+export interface AuditEntry {
+  id: string
+  acteur_nom: string
+  role: string
+  action: string
+  entite: string
+  details: string
+  created_at: string
+}
+
+export interface DAssongDatabase {
+  version: number
+  organisation: OrganisationConfig
+  utilisateurs: UtilisateurLocal[]
+  partenaires: Partenaire[]
+  programmes: Programme[]
+  projets: Projet[]
+  subventions: Subvention[]
+  lignes_budgetaires: LigneBudgetaire[]
+  demandes_fonds: DemandeFonds[]
+  comptes_tresorerie: CompteTresorerie[]
+  mouvements_tresorerie: MouvementTresorerie[]
+  ecritures_comptables: EcritureComptable[]
+  investissements: Investissement[]
+  dotations_dons: DotationDon[]
+  activites: Activite[]
+  beneficiaires: Beneficiaire[]
+  journal_audit: AuditEntry[]
+}
+

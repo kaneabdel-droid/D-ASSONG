@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F1F5F4;
+  --surface: #FFFFFF;
+  --surface-border: #D6E0DD;
+  --foreground: #0F172A;
+  --foreground-muted: #475569;
+  --sidebar: #F6FAF9;
+
+  /* Identité D-ASSONG : Vert institutionnel ONG (#0F766E) & Or/Ambre (#D97706) */
+  --primary: #0F766E;
+  --primary-hover: #0D5E58;
+  --accent-clair: #CCFBF1;
+  --primary-foreground: #FFFFFF;
+  --secondary: #D97706;
+  --danger: #DC2626;
+  --success: #16A34A;
+  --warning: #F59E0B;
+  --info: #0284C7;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-border: var(--surface-border);
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-sidebar: var(--sidebar);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent-clair: var(--accent-clair);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (pointer: coarse) {
+  button, [role="button"], input, select, textarea {
+    min-height: 42px;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #FFFFFF !important; }
+}
+
