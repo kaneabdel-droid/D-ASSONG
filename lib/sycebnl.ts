@@ -1,6 +1,8 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { REFERENTIELS_ONG, type ReferentielOngCode } from './referentiels-ong'
+import { formatMontantEspace, formatNombreEspace } from './format'
+import type { DotationDon, LigneBudgetaire, OrganisationConfig, Projet } from './types'
 
 export type RegimeSycebnl = 'normal' | 'smt'
 
@@ -58,7 +60,14 @@ export interface EtatsSycebnlNormal {
     fluxInvestissement: number
     fluxFinancement: number
     variationTresorerie: number
+    tresorerieOuverture: number
     tresorerieCloture: number
+  }
+  notesAnnexes: {
+    subventions: { ref: string; intitule: string; accorde: number; recu: number; reste: number; statut: string }[]
+    immobilisations: { code: string; designation: string; brut: number; amort: number; vnc: number }[]
+    dons: { recu: string; type: string; donateur: string; valeur: number }[]
+    suiviBudgetaire: { code: string; projet: string; prevu: number; decaisse: number; disponible: number; taux: number }[]
   }
 }
 
@@ -71,6 +80,11 @@ export interface EtatsSycebnlSmt {
   soldeOuverture: number
   variation: number
   soldeCloture: number
+  biensEtCreances: {
+    immobilisationsNettes: number
+    subventionsARecevoir: number
+    totalDonsExercice: number
+  }
 }
 
 function sumAccounts(ecritures: EcritureInput[], prefixes: string[], mode: 'debit-credit' | 'credit-debit'): number {
@@ -85,9 +99,23 @@ export function calculerSycebnlNormal(params: {
   ecritures: EcritureInput[]
   investissements: InvestissementInput[]
   subventions: SubventionInput[]
+  dons?: DotationDon[]
+  projets?: Projet[]
+  lignesBudgetaires?: LigneBudgetaire[]
+  soldeTresorerieOuverture?: number
   soldeTresorerieActuel: number
 }): EtatsSycebnlNormal {
-  const { exercice, ecritures, investissements, subventions, soldeTresorerieActuel } = params
+  const {
+    exercice,
+    ecritures,
+    investissements,
+    subventions,
+    dons = [],
+    projets = [],
+    lignesBudgetaires = [],
+    soldeTresorerieOuverture = 0,
+    soldeTresorerieActuel,
+  } = params
 
   const immoBrut = investissements.reduce((s, i) => s + Number(i.valeur_origine || 0), 0)
   const immoAmort = investissements.reduce((s, i) => s + Number(i.amortissement_cumule || 0), 0)
@@ -100,7 +128,7 @@ export function calculerSycebnlNormal(params: {
   const autresCreances = Math.max(0, sumAccounts(ecritures, ['41', '42', '46', '47'], 'debit-credit'))
   const tresorerieActif = Math.max(0, soldeTresorerieActuel)
 
-  // Ressources & Emplois (Classes 7 et 6 SYCEBNL)
+  // Ressources & Emplois (Classes 7 et 6)
   const cotisations = Math.max(0, sumAccounts(ecritures, ['756', '70'], 'credit-debit'))
   const subventionsExploit = Math.max(0, sumAccounts(ecritures, ['71'], 'credit-debit'))
   const donsLegs = Math.max(0, sumAccounts(ecritures, ['754', '758'], 'credit-debit'))
@@ -117,7 +145,7 @@ export function calculerSycebnlNormal(params: {
   const totalEmplois = achatsFournitures + servicesExterieurs + chargesPersonnel + aidesBoursesBenevoles + dotationsAmort
   const excedentOuDeficit = totalRessources - totalEmplois
 
-  // Passif SYCEBNL
+  // Passif
   const fondsAssociatifs = Math.max(0, sumAccounts(ecritures, ['10'], 'credit-debit'))
   const reserves = Math.max(0, sumAccounts(ecritures, ['11', '12'], 'credit-debit'))
   const subventionsInvest = Math.max(0, sumAccounts(ecritures, ['14'], 'credit-debit'))
@@ -142,6 +170,10 @@ export function calculerSycebnlNormal(params: {
   ]
   const totalPassifNet = passif.reduce((s, r) => s + r.net, 0)
 
+  const fluxOperationnels = totalRessources - (totalEmplois - dotationsAmort)
+  const fluxInvestissement = -immoBrut
+  const fluxFinancement = fondsAssociatifs + subventionsInvest
+
   return {
     exercice,
     bilan: { actif, passif, totalActifNet, totalPassifNet },
@@ -165,11 +197,48 @@ export function calculerSycebnlNormal(params: {
       excedentOuDeficit,
     },
     fluxTresorerie: {
-      fluxOperationnels: totalRessources - (totalEmplois - dotationsAmort),
-      fluxInvestissement: -immoBrut,
-      fluxFinancement: fondsAssociatifs + subventionsInvest,
-      variationTresorerie: totalRessources - (totalEmplois - dotationsAmort) - immoBrut + fondsAssociatifs + subventionsInvest,
+      fluxOperationnels,
+      fluxInvestissement,
+      fluxFinancement,
+      variationTresorerie: fluxOperationnels + fluxInvestissement + fluxFinancement,
+      tresorerieOuverture: soldeTresorerieOuverture,
       tresorerieCloture: tresorerieActif,
+    },
+    notesAnnexes: {
+      subventions: subventions.map((s) => ({
+        ref: s.reference_convention,
+        intitule: s.intitule,
+        accorde: s.montant_accorde,
+        recu: s.montant_recu,
+        reste: Math.max(0, s.montant_accorde - s.montant_recu),
+        statut: s.statut,
+      })),
+      immobilisations: investissements.map((i) => ({
+        code: i.code_immo,
+        designation: i.designation,
+        brut: i.valeur_origine,
+        amort: i.amortissement_cumule,
+        vnc: Math.max(0, i.valeur_origine - i.amortissement_cumule),
+      })),
+      dons: dons.map((d) => ({
+        recu: d.recu_fiscal_numero,
+        type: d.type_apport,
+        donateur: d.donateur,
+        valeur: d.valeur_estimee,
+      })),
+      suiviBudgetaire: projets.map((p) => {
+        const lignes = lignesBudgetaires.filter((l) => l.projet_id === p.id)
+        const prevu = lignes.reduce((s, l) => s + l.montant_prevu, 0)
+        const decaisse = lignes.reduce((s, l) => s + l.montant_decaisse, 0)
+        return {
+          code: p.code,
+          projet: p.nom,
+          prevu,
+          decaisse,
+          disponible: prevu - decaisse,
+          taux: prevu > 0 ? Math.round((decaisse / prevu) * 100) : 0,
+        }
+      }),
     },
   }
 }
@@ -178,8 +247,11 @@ export function calculerSycebnlSmt(params: {
   exercice: number
   mouvements: MouvementInput[]
   soldeOuverture: number
+  investissements?: InvestissementInput[]
+  subventions?: SubventionInput[]
+  dons?: DotationDon[]
 }): EtatsSycebnlSmt {
-  const { exercice, mouvements, soldeOuverture } = params
+  const { exercice, mouvements, soldeOuverture, investissements = [], subventions = [], dons = [] } = params
   const mapRec = new Map<string, number>()
   const mapDep = new Map<string, number>()
 
@@ -207,74 +279,158 @@ export function calculerSycebnlSmt(params: {
     soldeOuverture,
     variation,
     soldeCloture: soldeOuverture + variation,
+    biensEtCreances: {
+      immobilisationsNettes: investissements.reduce((s, i) => s + Math.max(0, i.valeur_origine - i.amortissement_cumule), 0),
+      subventionsARecevoir: subventions.reduce((s, sub) => s + Math.max(0, sub.montant_accorde - sub.montant_recu), 0),
+      totalDonsExercice: dons.reduce((s, d) => s + d.valeur_estimee, 0),
+    },
   }
 }
 
 export function exporterLiasseSycebnlPDF(params: {
-  organisationNom: string
+  organisation: OrganisationConfig
   regime: RegimeSycebnl
   referentiel?: ReferentielOngCode
   normal?: EtatsSycebnlNormal
   smt?: EtatsSycebnlSmt
 }) {
+  const { organisation, regime, normal, smt } = params
   const ref = REFERENTIELS_ONG[params.referentiel || 'OHADA']
   const doc = new jsPDF()
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${ref.devise}`
+  const fmt = (n: number) => formatMontantEspace(n, ref.devise)
+  const num = (n: number) => formatNombreEspace(n)
 
+  // PAGE 1 : Fiche d'identification
   doc.setFontSize(14)
-  doc.text(`${ref.titreLiasse} (${params.regime === 'normal' ? 'SYSTÈME NORMAL' : 'SMT'})`, 14, 18)
-  doc.setFontSize(9.5)
-  doc.text(`Organisation : ${params.organisationNom} | Norme : ${ref.norme}`, 14, 25)
-  doc.text(`Autorité : ${ref.autorite} | Édité via D-ASSONG (Suite DembaSolution)`, 14, 30)
+  doc.text(ref.titreLiasse, 14, 18)
+  doc.setFontSize(10)
+  doc.text(`Système : ${regime === 'normal' ? 'Système Normal' : 'Système Minimal de Trésorerie (SMT)'}`, 14, 25)
 
-  if (params.regime === 'normal' && params.normal) {
-    const n = params.normal
+  autoTable(doc, {
+    startY: 32,
+    head: [['PAGE 1 — FICHE D’IDENTIFICATION & RÉFÉRENTIEL', 'Renseignements']],
+    body: [
+      ['Dénomination officielle', `${organisation.nom} (${organisation.sigle || '—'})`],
+      ['Type de structure', organisation.type_structure.toUpperCase()],
+      ['N° Récépissé / Agrément', organisation.numero_recepisse || '—'],
+      ['Pays / Adresse', `${organisation.pays} — ${organisation.adresse || '—'}`],
+      ['Contact', `${organisation.telephone || ''} ${organisation.email || ''}`],
+      ['Exercice comptable', String(organisation.exercice_courant)],
+      ['Référentiel appliqué', `${ref.norme} (${ref.autorite})`],
+      ['Devise d’édition', ref.devise],
+    ],
+  })
+
+  if (regime === 'normal' && normal) {
+    // PAGE 2 : Bilan
+    doc.addPage()
+    doc.setFontSize(12)
+    doc.text(`PAGE 2 — ${ref.titreBilan}`, 14, 18)
     autoTable(doc, {
-      startY: 36,
-      head: [['Réf', `${ref.titreBilan} — ACTIF`, 'Brut', 'Amort.', `Net (${ref.devise})`]],
+      startY: 24,
+      head: [['Réf', 'ACTIF', 'Brut', 'Amort.', `Net (${ref.devise})`]],
       body: [
-        ...n.bilan.actif.map((r) => [r.ref, r.libelle, fmt(r.brut), fmt(r.amort), fmt(r.net)]),
-        ['', 'TOTAL ACTIF NET', '', '', fmt(n.bilan.totalActifNet)],
+        ...normal.bilan.actif.map((r) => [r.ref, r.libelle, num(r.brut), num(r.amort), fmt(r.net)]),
+        ['', 'TOTAL ACTIF NET', '', '', fmt(normal.bilan.totalActifNet)],
       ],
     })
     const yAfterActif = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
     autoTable(doc, {
       startY: yAfterActif,
-      head: [['Réf', `${ref.titreBilan} — PASSIF`, `Net (${ref.devise})`]],
+      head: [['Réf', 'PASSIF', `Net (${ref.devise})`]],
       body: [
-        ...n.bilan.passif.map((r) => [r.ref, r.libelle, fmt(r.net)]),
-        ['', 'TOTAL PASSIF NET', fmt(n.bilan.totalPassifNet)],
+        ...normal.bilan.passif.map((r) => [r.ref, r.libelle, fmt(r.net)]),
+        ['', 'TOTAL PASSIF NET', fmt(normal.bilan.totalPassifNet)],
       ],
     })
+
+    // PAGE 3 : Compte de Résultat
     doc.addPage()
+    doc.setFontSize(12)
+    doc.text(`PAGE 3 — ${ref.titreResultat}`, 14, 18)
     autoTable(doc, {
-      startY: 20,
-      head: [['Réf', ref.titreResultat, `Montant (${ref.devise})`]],
+      startY: 24,
+      head: [['Réf', 'Rubrique', `Montant (${ref.devise})`]],
       body: [
-        ...n.compteResultat.ressources.map((r) => [r.ref, r.libelle, fmt(r.montant)]),
-        ['', ref.labelRessources, fmt(n.compteResultat.totalRessources)],
-        ...n.compteResultat.emplois.map((e) => [e.ref, e.libelle, fmt(e.montant)]),
-        ['', ref.labelEmplois, fmt(n.compteResultat.totalEmplois)],
-        ['', ref.labelResultat, fmt(n.compteResultat.excedentOuDeficit)],
+        ...normal.compteResultat.ressources.map((r) => [r.ref, r.libelle, fmt(r.montant)]),
+        ['', ref.labelRessources, fmt(normal.compteResultat.totalRessources)],
+        ...normal.compteResultat.emplois.map((e) => [e.ref, e.libelle, fmt(e.montant)]),
+        ['', ref.labelEmplois, fmt(normal.compteResultat.totalEmplois)],
+        ['', ref.labelResultat, fmt(normal.compteResultat.excedentOuDeficit)],
       ],
     })
-  } else if (params.smt) {
-    const s = params.smt
+
+    // PAGE 4 : Flux de Trésorerie
+    doc.addPage()
+    doc.setFontSize(12)
+    doc.text(`PAGE 4 — ${ref.titreFlux}`, 14, 18)
     autoTable(doc, {
-      startY: 36,
-      head: [['Nature', `Catégorie (${ref.nomCourt} — SMT)`, `Montant (${ref.devise})`]],
+      startY: 24,
+      head: [['Agrégat de trésorerie', `Montant (${ref.devise})`]],
       body: [
-        ...s.recettes.map((r) => ['Recette', r.categorie, fmt(r.montant)]),
-        ['TOTAL', 'Total Recettes', fmt(s.totalRecettes)],
-        ...s.depenses.map((d) => ['Dépense', d.categorie, fmt(d.montant)]),
-        ['TOTAL', 'Total Dépenses', fmt(s.totalDepenses)],
-        ['SOLDE', 'Trésorerie Ouverture', fmt(s.soldeOuverture)],
-        ['SOLDE', 'Variation nette', fmt(s.variation)],
-        ['SOLDE', 'Trésorerie Clôture', fmt(s.soldeCloture)],
+        ['Flux de trésorerie liés aux activités opérationnelles', fmt(normal.fluxTresorerie.fluxOperationnels)],
+        ['Flux de trésorerie liés aux activités d’investissement', fmt(normal.fluxTresorerie.fluxInvestissement)],
+        ['Flux de trésorerie liés aux activités de financement', fmt(normal.fluxTresorerie.fluxFinancement)],
+        ['Variation nette de trésorerie', fmt(normal.fluxTresorerie.variationTresorerie)],
+        ['Trésorerie à l’ouverture de l’exercice', fmt(normal.fluxTresorerie.tresorerieOuverture)],
+        ['Trésorerie à la clôture de l’exercice', fmt(normal.fluxTresorerie.tresorerieCloture)],
+      ],
+    })
+
+    // PAGE 5 : Notes Annexes
+    doc.addPage()
+    doc.setFontSize(12)
+    doc.text(`PAGE 5 — ${ref.titreAnnexe}`, 14, 18)
+    autoTable(doc, {
+      startY: 24,
+      head: [['Convention', 'Subvention', 'Accordé', 'Encaissé', 'Reste à recevoir']],
+      body: normal.notesAnnexes.subventions.map((s) => [s.ref, s.intitule, fmt(s.accorde), fmt(s.recu), fmt(s.reste)]),
+    })
+    const y1 = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+    autoTable(doc, {
+      startY: y1,
+      head: [['Code', 'Immobilisation', 'Brut', 'Amort. cumulé', 'VNC']],
+      body: normal.notesAnnexes.immobilisations.map((i) => [i.code, i.designation, fmt(i.brut), fmt(i.amort), fmt(i.vnc)]),
+    })
+    const y2 = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+    autoTable(doc, {
+      startY: y2,
+      head: [['Projet', 'Budget prévu', 'Décaissé', 'Disponible', 'Taux']],
+      body: normal.notesAnnexes.suiviBudgetaire.map((b) => [`${b.code} — ${b.projet}`, fmt(b.prevu), fmt(b.decaisse), fmt(b.disponible), `${b.taux}%`]),
+    })
+  } else if (smt) {
+    // PAGE 2 SMT : Recettes & Dépenses
+    doc.addPage()
+    doc.setFontSize(12)
+    doc.text(`PAGE 2 — ÉTAT DES RECETTES & DÉPENSES (SMT — ${ref.nomCourt})`, 14, 18)
+    autoTable(doc, {
+      startY: 24,
+      head: [['Nature', 'Catégorie', `Montant (${ref.devise})`]],
+      body: [
+        ...smt.recettes.map((r) => ['Recette (+)', r.categorie, fmt(r.montant)]),
+        ['TOTAL', 'Total Recettes', fmt(smt.totalRecettes)],
+        ...smt.depenses.map((d) => ['Dépense (-)', d.categorie, fmt(d.montant)]),
+        ['TOTAL', 'Total Dépenses', fmt(smt.totalDepenses)],
+        ['SOLDE', 'Trésorerie Ouverture', fmt(smt.soldeOuverture)],
+        ['SOLDE', 'Variation nette', fmt(smt.variation)],
+        ['SOLDE', 'Trésorerie Clôture', fmt(smt.soldeCloture)],
+      ],
+    })
+
+    // PAGE 3 SMT : État des Biens, Créances & Dons
+    doc.addPage()
+    doc.setFontSize(12)
+    doc.text(`PAGE 3 — ÉTAT SIMPLIFIÉ DES BIENS, CRÉANCES & DONS (SMT)`, 14, 18)
+    autoTable(doc, {
+      startY: 24,
+      head: [['Poste patrimonial simplifié', `Valeur (${ref.devise})`]],
+      body: [
+        ['Valeur nette des immobilisations & équipements', fmt(smt.biensEtCreances.immobilisationsNettes)],
+        ['Subventions accordées restant à encaisser', fmt(smt.biensEtCreances.subventionsARecevoir)],
+        ['Total des dotations & dons de l’exercice', fmt(smt.biensEtCreances.totalDonsExercice)],
       ],
     })
   }
 
-  doc.save(`etats-financiers-${ref.code.toLowerCase()}-${params.regime}-${Date.now()}.pdf`)
+  doc.save(`liasse-complete-${ref.code.toLowerCase()}-${regime}-${Date.now()}.pdf`)
 }
-

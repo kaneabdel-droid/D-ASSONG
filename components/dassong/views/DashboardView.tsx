@@ -2,6 +2,7 @@
 
 import { Wallet, FolderKanban, HandCoins, Users, CalendarCheck, FileCheck2, ArrowUpRight, AlertCircle } from 'lucide-react'
 import type { DAssongDatabase } from '@/lib/types'
+import { formatMontantEspace } from '@/lib/format'
 
 export function DashboardView({
   db,
@@ -10,7 +11,7 @@ export function DashboardView({
   db: DAssongDatabase
   onNavigate: (tab: string) => void
 }) {
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${db.organisation.devise}`
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
 
   const totalSubAccorde = db.subventions.reduce((s, x) => s + x.montant_accorde, 0)
   const totalSubRecu = db.subventions.reduce((s, x) => s + x.montant_recu, 0)

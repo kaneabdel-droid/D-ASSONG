@@ -6,6 +6,7 @@ import type { DAssongDatabase, DotationDon, EcritureComptable, Investissement, M
 import { calculerSycebnlNormal, calculerSycebnlSmt, exporterLiasseSycebnlPDF, type RegimeSycebnl } from '@/lib/sycebnl'
 import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
 import { exporterRapportTresoreriePDF } from '@/lib/reports-pdf'
+import { formatMontantEspace } from '@/lib/format'
 
 export function FinanceSycebnlView({
   mode,
@@ -16,9 +17,10 @@ export function FinanceSycebnlView({
   db: DAssongDatabase
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${db.organisation.devise}`
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
   const [regimeVue, setRegimeVue] = useState<RegimeSycebnl>(db.organisation.regime_sycebnl)
   const [refPays, setRefPays] = useState<ReferentielOngCode>('OHADA')
+  const [pageLiasse, setPageLiasse] = useState<'all' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5'>('all')
 
   // Trésorerie form
   const [mvCompte, setMvCompte] = useState(db.comptes_tresorerie[0]?.id || '')
@@ -284,20 +286,31 @@ export function FinanceSycebnlView({
   if (mode === 'sycebnl') {
     const soldeTreso = db.comptes_tresorerie.reduce((s, c) => s + c.solde_actuel, 0)
     const soldeInit = db.comptes_tresorerie.reduce((s, c) => s + c.solde_initial, 0)
+    const refConfig = REFERENTIELS_ONG[refPays]
+    const fmtRef = (n: number) => formatMontantEspace(n, refConfig.devise)
+
     const normal = calculerSycebnlNormal({
       exercice: db.organisation.exercice_courant,
       ecritures: db.ecritures_comptables,
       investissements: db.investissements,
       subventions: db.subventions,
+      dons: db.dotations_dons,
+      projets: db.projets,
+      lignesBudgetaires: db.lignes_budgetaires,
+      soldeTresorerieOuverture: soldeInit,
       soldeTresorerieActuel: soldeTreso,
     })
     const smt = calculerSycebnlSmt({
       exercice: db.organisation.exercice_courant,
       mouvements: db.mouvements_tresorerie,
       soldeOuverture: soldeInit,
+      investissements: db.investissements,
+      subventions: db.subventions,
+      dons: db.dotations_dons,
     })
 
-    const refConfig = REFERENTIELS_ONG[refPays]
+    const showPage = (p: 'p1' | 'p2' | 'p3' | 'p4' | 'p5') => pageLiasse === 'all' || pageLiasse === p
+
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -332,7 +345,7 @@ export function FinanceSycebnlView({
               </button>
             </div>
             <button
-              onClick={() => exporterLiasseSycebnlPDF({ organisationNom: db.organisation.nom, regime: regimeVue, referentiel: refPays, normal, smt })}
+              onClick={() => exporterLiasseSycebnlPDF({ organisation: db.organisation, regime: regimeVue, referentiel: refPays, normal, smt })}
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
             >
               <Download className="h-4 w-4" /> Exporter Liasse PDF
@@ -340,95 +353,193 @@ export function FinanceSycebnlView({
           </div>
         </div>
 
-        {regimeVue === 'normal' ? (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-surface-border bg-surface p-5">
-              <h2 className="mb-3 font-bold text-primary">Bilan SYCEBNL — Actif & Passif</h2>
-              <table className="w-full text-sm">
-                <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
-                  <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Actif</th><th className="py-2 text-right">Net</th></tr>
-                </thead>
-                <tbody className="divide-y divide-surface-border">
-                  {normal.bilan.actif.map((r) => (
-                    <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-right font-semibold">{fmt(r.net)}</td></tr>
-                  ))}
-                  <tr className="bg-accent-clair/40 font-bold"><td colSpan={2} className="py-2">TOTAL ACTIF NET</td><td className="py-2 text-right">{fmt(normal.bilan.totalActifNet)}</td></tr>
-                </tbody>
-              </table>
-              <table className="mt-5 w-full text-sm">
-                <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
-                  <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Passif</th><th className="py-2 text-right">Net</th></tr>
-                </thead>
-                <tbody className="divide-y divide-surface-border">
-                  {normal.bilan.passif.map((r) => (
-                    <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-right font-semibold">{fmt(r.net)}</td></tr>
-                  ))}
-                  <tr className="bg-accent-clair/40 font-bold"><td colSpan={2} className="py-2">TOTAL PASSIF NET</td><td className="py-2 text-right">{fmt(normal.bilan.totalPassifNet)}</td></tr>
-                </tbody>
-              </table>
-            </div>
+        {/* Sélecteur des pages de la liasse */}
+        <div className="flex flex-wrap gap-1.5 rounded-xl border border-surface-border bg-surface p-2 text-xs font-medium">
+          {[
+            { id: 'all', label: 'Toutes les pages' },
+            { id: 'p1', label: 'Page 1 : Identification' },
+            { id: 'p2', label: regimeVue === 'normal' ? 'Page 2 : Bilan' : 'Page 2 : Recettes & Dépenses' },
+            { id: 'p3', label: regimeVue === 'normal' ? 'Page 3 : Compte de Résultat' : 'Page 3 : Biens & Créances' },
+            ...(regimeVue === 'normal'
+              ? [
+                { id: 'p4', label: 'Page 4 : Flux de Trésorerie' },
+                { id: 'p5', label: 'Page 5 : Notes Annexes' },
+              ]
+              : []),
+          ].map((pg) => (
+            <button
+              key={pg.id}
+              onClick={() => setPageLiasse(pg.id as typeof pageLiasse)}
+              className={`rounded-lg px-3 py-1.5 transition ${pageLiasse === pg.id ? 'bg-primary text-primary-foreground' : 'text-foreground-muted hover:bg-sidebar'}`}
+            >
+              {pg.label}
+            </button>
+          ))}
+        </div>
 
-            <div className="space-y-6">
+        {/* PAGE 1 : Fiche d'identification */}
+        {showPage('p1') && (
+          <div className="rounded-xl border border-surface-border bg-surface p-5">
+            <h2 className="mb-3 font-bold text-primary">Page 1 — Fiche d’Identification & Référentiel</h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+              <div><span className="text-xs text-foreground-muted block">Organisation</span><strong>{db.organisation.nom} ({db.organisation.sigle})</strong></div>
+              <div><span className="text-xs text-foreground-muted block">N° Récépissé / Agrément</span><strong>{db.organisation.numero_recepisse || '—'}</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Pays & Exercice</span><strong>{db.organisation.pays} · {db.organisation.exercice_courant}</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Norme appliquée</span><strong>{refConfig.nomCourt} ({regimeVue.toUpperCase()})</strong></div>
+            </div>
+          </div>
+        )}
+
+        {regimeVue === 'normal' ? (
+          <div className="space-y-6">
+            {showPage('p2') && (
               <div className="rounded-xl border border-surface-border bg-surface p-5">
-                <h2 className="mb-3 font-bold text-primary">Compte de Résultat EBNL (CER)</h2>
+                <h2 className="mb-3 font-bold text-primary">Page 2 — {refConfig.titreBilan}</h2>
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <table className="w-full text-sm">
+                    <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
+                      <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Actif</th><th className="py-2 text-right">Net</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.bilan.actif.map((r) => (
+                        <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(r.net)}</td></tr>
+                      ))}
+                      <tr className="bg-accent-clair/50 font-bold"><td colSpan={2} className="py-2">TOTAL ACTIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalActifNet)}</td></tr>
+                    </tbody>
+                  </table>
+                  <table className="w-full text-sm">
+                    <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
+                      <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Passif</th><th className="py-2 text-right">Net</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.bilan.passif.map((r) => (
+                        <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(r.net)}</td></tr>
+                      ))}
+                      <tr className="bg-accent-clair/50 font-bold"><td colSpan={2} className="py-2">TOTAL PASSIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalPassifNet)}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {showPage('p3') && (
+              <div className="rounded-xl border border-surface-border bg-surface p-5">
+                <h2 className="mb-3 font-bold text-primary">Page 3 — {refConfig.titreResultat}</h2>
                 <table className="w-full text-sm">
                   <tbody className="divide-y divide-surface-border">
                     {normal.compteResultat.ressources.map((r) => (
-                      <tr key={r.ref}><td className="py-1.5 font-mono text-xs">{r.ref}</td><td className="py-1.5">{r.libelle}</td><td className="py-1.5 text-right text-success font-medium">{fmt(r.montant)}</td></tr>
+                      <tr key={r.ref}><td className="py-1.5 font-mono text-xs">{r.ref}</td><td className="py-1.5">{r.libelle}</td><td className="py-1.5 text-right text-success font-medium tabular-nums">{fmtRef(r.montant)}</td></tr>
                     ))}
-                    <tr className="font-bold bg-sidebar"><td colSpan={2} className="py-2">TOTAL RESSOURCES</td><td className="py-2 text-right text-success">{fmt(normal.compteResultat.totalRessources)}</td></tr>
+                    <tr className="font-bold bg-sidebar"><td colSpan={2} className="py-2">{refConfig.labelRessources}</td><td className="py-2 text-right text-success tabular-nums">{fmtRef(normal.compteResultat.totalRessources)}</td></tr>
                     {normal.compteResultat.emplois.map((e) => (
-                      <tr key={e.ref}><td className="py-1.5 font-mono text-xs">{e.ref}</td><td className="py-1.5">{e.libelle}</td><td className="py-1.5 text-right text-danger font-medium">{fmt(e.montant)}</td></tr>
+                      <tr key={e.ref}><td className="py-1.5 font-mono text-xs">{e.ref}</td><td className="py-1.5">{e.libelle}</td><td className="py-1.5 text-right text-danger font-medium tabular-nums">{fmtRef(e.montant)}</td></tr>
                     ))}
-                    <tr className="font-bold bg-sidebar"><td colSpan={2} className="py-2">TOTAL EMPLOIS</td><td className="py-2 text-right text-danger">{fmt(normal.compteResultat.totalEmplois)}</td></tr>
-                    <tr className="font-bold bg-accent-clair/50"><td colSpan={2} className="py-2.5">EXCÉDENT / DÉFICIT DE L’EXERCICE</td><td className="py-2.5 text-right text-primary">{fmt(normal.compteResultat.excedentOuDeficit)}</td></tr>
+                    <tr className="font-bold bg-sidebar"><td colSpan={2} className="py-2">{refConfig.labelEmplois}</td><td className="py-2 text-right text-danger tabular-nums">{fmtRef(normal.compteResultat.totalEmplois)}</td></tr>
+                    <tr className="font-bold bg-accent-clair/50"><td colSpan={2} className="py-2.5">{refConfig.labelResultat}</td><td className="py-2.5 text-right text-primary tabular-nums">{fmtRef(normal.compteResultat.excedentOuDeficit)}</td></tr>
                   </tbody>
                 </table>
               </div>
+            )}
 
+            {showPage('p4') && (
               <div className="rounded-xl border border-surface-border bg-surface p-5">
-                <h2 className="mb-2 font-bold text-primary">Tableau des Flux de Trésorerie (TFT)</h2>
-                <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between"><span>Flux opérationnels</span><span className="font-semibold">{fmt(normal.fluxTresorerie.fluxOperationnels)}</span></div>
-                  <div className="flex justify-between"><span>Flux d’investissement</span><span className="font-semibold">{fmt(normal.fluxTresorerie.fluxInvestissement)}</span></div>
-                  <div className="flex justify-between"><span>Flux de financement</span><span className="font-semibold">{fmt(normal.fluxTresorerie.fluxFinancement)}</span></div>
-                  <div className="flex justify-between border-t border-surface-border pt-2 font-bold text-primary"><span>Trésorerie de clôture</span><span>{fmt(normal.fluxTresorerie.tresorerieCloture)}</span></div>
+                <h2 className="mb-3 font-bold text-primary">Page 4 — {refConfig.titreFlux}</h2>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between"><span>Flux opérationnels</span><span className="font-semibold tabular-nums">{fmtRef(normal.fluxTresorerie.fluxOperationnels)}</span></div>
+                  <div className="flex justify-between"><span>Flux d’investissement</span><span className="font-semibold tabular-nums">{fmtRef(normal.fluxTresorerie.fluxInvestissement)}</span></div>
+                  <div className="flex justify-between"><span>Flux de financement</span><span className="font-semibold tabular-nums">{fmtRef(normal.fluxTresorerie.fluxFinancement)}</span></div>
+                  <div className="flex justify-between border-t border-surface-border pt-2"><span>Trésorerie d’ouverture</span><span className="font-semibold tabular-nums">{fmtRef(normal.fluxTresorerie.tresorerieOuverture)}</span></div>
+                  <div className="flex justify-between font-bold text-primary"><span>Trésorerie de clôture</span><span className="tabular-nums">{fmtRef(normal.fluxTresorerie.tresorerieCloture)}</span></div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {showPage('p5') && (
+              <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-5">
+                <h2 className="font-bold text-primary">Page 5 — {refConfig.titreAnnexe}</h2>
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 1 — Subventions & Conventions Bailleurs</h3>
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Convention</th><th className="py-1.5 text-left">Intitulé</th><th className="py-1.5 text-right">Accordé</th><th className="py-1.5 text-right">Encaissé</th><th className="py-1.5 text-right">Reste</th></tr></thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.notesAnnexes.subventions.map((s) => (
+                        <tr key={s.ref}><td className="py-1.5 font-mono">{s.ref}</td><td className="py-1.5">{s.intitule}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(s.accorde)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(s.recu)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(s.reste)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 2 — État des Immobilisations & Amortissements</h3>
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Code</th><th className="py-1.5 text-left">Désignation</th><th className="py-1.5 text-right">Brut</th><th className="py-1.5 text-right">Amort.</th><th className="py-1.5 text-right">VNC</th></tr></thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.notesAnnexes.immobilisations.map((i) => (
+                        <tr key={i.code}><td className="py-1.5 font-mono">{i.code}</td><td className="py-1.5">{i.designation}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.brut)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.amort)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(i.vnc)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 3 — Suivi Budgétaire par Projet</h3>
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Projet</th><th className="py-1.5 text-right">Prévu</th><th className="py-1.5 text-right">Décaissé</th><th className="py-1.5 text-right">Disponible</th><th className="py-1.5 text-right">Taux</th></tr></thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.notesAnnexes.suiviBudgetaire.map((b) => (
+                        <tr key={b.code}><td className="py-1.5">{b.code} — {b.projet}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(b.prevu)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(b.decaisse)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(b.disponible)}</td><td className="py-1.5 text-right font-semibold">{b.taux}%</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
-          <div className="rounded-xl border border-surface-border bg-surface p-5">
-            <h2 className="mb-4 font-bold text-primary">Système Minimal de Trésorerie (SMT) — Recettes & Dépenses</h2>
-            <div className="grid gap-6 md:grid-cols-2">
-              <div>
-                <h3 className="mb-2 text-sm font-semibold text-success">Encaissements / Recettes</h3>
-                <table className="w-full text-sm">
-                  <tbody className="divide-y divide-surface-border">
-                    {smt.recettes.map((r) => (
-                      <tr key={r.categorie}><td className="py-2">{r.categorie}</td><td className="py-2 text-right font-semibold">{fmt(r.montant)}</td></tr>
-                    ))}
-                    <tr className="font-bold bg-sidebar"><td className="py-2">TOTAL RECETTES</td><td className="py-2 text-right text-success">{fmt(smt.totalRecettes)}</td></tr>
-                  </tbody>
-                </table>
+          <div className="space-y-6">
+            {showPage('p2') && (
+              <div className="rounded-xl border border-surface-border bg-surface p-5">
+                <h2 className="mb-4 font-bold text-primary">Page 2 — Système Minimal de Trésorerie (SMT) — Recettes & Dépenses</h2>
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div>
+                    <h3 className="mb-2 text-sm font-semibold text-success">Encaissements / Recettes</h3>
+                    <table className="w-full text-sm">
+                      <tbody className="divide-y divide-surface-border">
+                        {smt.recettes.map((r) => (
+                          <tr key={r.categorie}><td className="py-2">{r.categorie}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(r.montant)}</td></tr>
+                        ))}
+                        <tr className="font-bold bg-sidebar"><td className="py-2">TOTAL RECETTES</td><td className="py-2 text-right text-success tabular-nums">{fmtRef(smt.totalRecettes)}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div>
+                    <h3 className="mb-2 text-sm font-semibold text-danger">Décaissements / Dépenses</h3>
+                    <table className="w-full text-sm">
+                      <tbody className="divide-y divide-surface-border">
+                        {smt.depenses.map((d) => (
+                          <tr key={d.categorie}><td className="py-2">{d.categorie}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(d.montant)}</td></tr>
+                        ))}
+                        <tr className="font-bold bg-sidebar"><td className="py-2">TOTAL DÉPENSES</td><td className="py-2 text-right text-danger tabular-nums">{fmtRef(smt.totalDepenses)}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div className="mt-6 grid gap-4 border-t border-surface-border pt-4 sm:grid-cols-3 text-sm">
+                  <div>Solde d’ouverture : <span className="font-bold tabular-nums">{fmtRef(smt.soldeOuverture)}</span></div>
+                  <div>Variation nette : <span className="font-bold tabular-nums">{fmtRef(smt.variation)}</span></div>
+                  <div>Trésorerie de clôture : <span className="font-bold text-primary tabular-nums">{fmtRef(smt.soldeCloture)}</span></div>
+                </div>
               </div>
-              <div>
-                <h3 className="mb-2 text-sm font-semibold text-danger">Décaissements / Dépenses</h3>
-                <table className="w-full text-sm">
-                  <tbody className="divide-y divide-surface-border">
-                    {smt.depenses.map((d) => (
-                      <tr key={d.categorie}><td className="py-2">{d.categorie}</td><td className="py-2 text-right font-semibold">{fmt(d.montant)}</td></tr>
-                    ))}
-                    <tr className="font-bold bg-sidebar"><td className="py-2">TOTAL DÉPENSES</td><td className="py-2 text-right text-danger">{fmt(smt.totalDepenses)}</td></tr>
-                  </tbody>
-                </table>
+            )}
+
+            {showPage('p3') && (
+              <div className="rounded-xl border border-surface-border bg-surface p-5">
+                <h2 className="mb-3 font-bold text-primary">Page 3 — État Simplifié des Biens, Créances & Dons (SMT)</h2>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between"><span>Immobilisations & équipements nets</span><span className="font-semibold tabular-nums">{fmtRef(smt.biensEtCreances.immobilisationsNettes)}</span></div>
+                  <div className="flex justify-between"><span>Subventions accordées restant à recevoir</span><span className="font-semibold tabular-nums">{fmtRef(smt.biensEtCreances.subventionsARecevoir)}</span></div>
+                  <div className="flex justify-between"><span>Total des dotations & dons de l’exercice</span><span className="font-semibold tabular-nums">{fmtRef(smt.biensEtCreances.totalDonsExercice)}</span></div>
+                </div>
               </div>
-            </div>
-            <div className="mt-6 grid gap-4 border-t border-surface-border pt-4 sm:grid-cols-3 text-sm">
-              <div>Solde d’ouverture : <span className="font-bold">{fmt(smt.soldeOuverture)}</span></div>
-              <div>Variation nette : <span className="font-bold">{fmt(smt.variation)}</span></div>
-              <div>Trésorerie de clôture : <span className="font-bold text-primary">{fmt(smt.soldeCloture)}</span></div>
-            </div>
+            )}
           </div>
         )}
       </div>

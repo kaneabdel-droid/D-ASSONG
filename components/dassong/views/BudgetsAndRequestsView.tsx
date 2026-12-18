@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Plus, CheckCircle2, XCircle, Banknote, Trash2 } from 'lucide-react'
 import type { DAssongDatabase, DemandeFonds, LigneBudgetaire } from '@/lib/types'
+import { formatMontantEspace } from '@/lib/format'
 
 export function BudgetsAndRequestsView({
   mode,
@@ -13,7 +14,7 @@ export function BudgetsAndRequestsView({
   db: DAssongDatabase
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${db.organisation.devise}`
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
 
   const [projetId, setProjetId] = useState(db.projets[0]?.id || '')
   const [codeLigne, setCodeLigne] = useState('')

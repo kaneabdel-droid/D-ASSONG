@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --background: #F1F5F4;
+  --background: #F4F8FB;
   --surface: #FFFFFF;
-  --surface-border: #D6E0DD;
+  --surface-border: #D5E3EC;
   --foreground: #0F172A;
   --foreground-muted: #475569;
-  --sidebar: #F6FAF9;
+  --sidebar: #EFF7FC;
 
-  /* Identité D-ASSONG : Vert institutionnel ONG (#0F766E) & Or/Ambre (#D97706) */
-  --primary: #0F766E;
-  --primary-hover: #0D5E58;
-  --accent-clair: #CCFBF1;
+  /* Identité D-ASSONG : Bleu clair institutionnel (#0284C7 / #38BDF8) */
+  --primary: #0284C7;
+  --primary-hover: #0369A1;
+  --accent-clair: #E0F2FE;
   --primary-foreground: #FFFFFF;
   --secondary: #D97706;
   --danger: #DC2626;
   --success: #16A34A;
   --warning: #F59E0B;
-  --info: #0284C7;
+  --info: #0EA5E9;
 }
 
 @theme inline {
@@ -47,13 +47,22 @@ body {
 }
 
 @media (pointer: coarse) {
-  button, [role="button"], input, select, textarea {
+
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea {
     min-height: 42px;
   }
 }
 
 @media print {
-  .no-print { display: none !important; }
-  body { background: #FFFFFF !important; }
-}
+  .no-print {
+    display: none !important;
+  }
 
+  body {
+    background: #FFFFFF !important;
+  }
+}

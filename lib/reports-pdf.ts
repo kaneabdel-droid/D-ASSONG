@@ -1,10 +1,11 @@
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { DAssongDatabase } from './types'
+import { formatMontantEspace } from './format'
 
 export function exporterRapportActivitesEtFinancierPDF(db: DAssongDatabase) {
   const doc = new jsPDF()
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${db.organisation.devise}`
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
 
   doc.setFontSize(16)
   doc.text(`RAPPORT D'ACTIVITÉS & FINANCIER — ${db.organisation.sigle || db.organisation.nom}`, 14, 18)
@@ -62,7 +63,7 @@ export function exporterRapportActivitesEtFinancierPDF(db: DAssongDatabase) {
 
 export function exporterRapportTresoreriePDF(db: DAssongDatabase) {
   const doc = new jsPDF()
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${db.organisation.devise}`
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
 
   doc.setFontSize(15)
   doc.text(`RAPPORT DE TRÉSORERIE — ${db.organisation.nom}`, 14, 18)

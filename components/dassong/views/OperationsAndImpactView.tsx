@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Download, Plus, Trash2 } from 'lucide-react'
 import type { Activite, Beneficiaire, DAssongDatabase } from '@/lib/types'
 import { exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
+import { formatMontantEspace } from '@/lib/format'
 
 export function OperationsAndImpactView({
   mode,
@@ -14,7 +15,7 @@ export function OperationsAndImpactView({
   db: DAssongDatabase
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${db.organisation.devise}`
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
 
   // Activités
   const [actType, setActType] = useState<Activite['type_activite']>('formation')
