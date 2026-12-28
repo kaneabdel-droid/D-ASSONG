@@ -12,6 +12,8 @@ import {
   WifiOff,
 } from 'lucide-react'
 
+import { InstallOptionsSection } from '@/components/InstallOptionsSection'
+
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -130,6 +132,9 @@ export default function HomePage() {
             )
           })}
         </section>
+
+        {/* Options d'installation tous systèmes & plateformes */}
+        <InstallOptionsSection />
 
         {/* Tarifs */}
         <section className="rounded-2xl border border-primary/20 bg-surface p-8 flex flex-wrap items-center justify-between gap-6">

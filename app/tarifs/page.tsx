@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { CheckCircle2 } from 'lucide-react'
 import { DASSONG_PLANS, formatFcfa } from '@/lib/tarifs'
+import { InstallOptionsSection } from '@/components/InstallOptionsSection'
 
 export default function TarifsPage() {
   const plans = [DASSONG_PLANS.annuelle, DASSONG_PLANS.illimitee]
@@ -50,6 +51,8 @@ export default function TarifsPage() {
             </div>
           ))}
         </div>
+
+        <InstallOptionsSection compact />
       </main>
     </div>
   )
