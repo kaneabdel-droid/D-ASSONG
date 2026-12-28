@@ -575,6 +575,30 @@ export function createSeedDatabase(): DAssongDatabase {
         statut: 'commande_emise',
       },
     ],
+    donateurs: [
+      {
+        id: 'donat-1',
+        code: 'DON-001',
+        nom: 'Groupe Sénégalaise de Commerce',
+        type_donateur: 'entreprise',
+        pays: 'Sénégal',
+        telephone: '+221 33 820 11 00',
+        email: 'rse@gsc.sn',
+        adresse: 'Plateau, Dakar',
+        notes: 'Mécène annuel bourses jeunes entrepreneurs',
+      },
+      {
+        id: 'donat-2',
+        code: 'DON-002',
+        nom: 'Coopérative Semences du Nord',
+        type_donateur: 'institution',
+        pays: 'Sénégal',
+        telephone: '+221 77 310 44 55',
+        email: 'contact@semencesnord.sn',
+        adresse: 'Saint-Louis',
+        notes: 'Apport régulier de semences certifiées',
+      },
+    ],
     journal_audit: [
       {
         id: 'aud-1',
@@ -622,6 +646,7 @@ export async function loadDatabase(): Promise<DAssongDatabase> {
         creances_dettes: data.creances_dettes ?? seed.creances_dettes,
         indicateurs_se: data.indicateurs_se ?? seed.indicateurs_se,
         marches_commandes: data.marches_commandes ?? seed.marches_commandes,
+        donateurs: data.donateurs ?? seed.donateurs,
       }
     }
     const seed = createSeedDatabase()

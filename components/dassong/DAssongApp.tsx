@@ -28,6 +28,7 @@ import {
   ClipboardList,
   Target,
   TrendingUp,
+  BookMarked,
 } from 'lucide-react'
 import type { DAssongDatabase } from '@/lib/types'
 import {
@@ -68,6 +69,7 @@ const NAV_ITEMS = [
   { id: 'creances_dettes', label: 'Créances & Dettes', icon: Scale },
   { id: 'investissements', label: 'Investissements', icon: Building2 },
   { id: 'dons', label: 'Dotations & Dons', icon: HeartHandshake },
+  { id: 'donateurs', label: 'Registre Donateurs', icon: BookMarked },
   { id: 'stocks', label: 'Stocks & Kits', icon: Package },
   { id: 'marches', label: 'Commandes & Marchés', icon: ClipboardList },
   { id: 'personnel', label: 'Personnel (RH)', icon: UserCog },
@@ -327,7 +329,7 @@ export function DAssongApp({ initialDemo = false }: { initialDemo?: boolean }) {
           {(tab === 'budgets' || tab === 'demandes') && (
             <BudgetsAndRequestsView mode={tab} db={db} onUpdate={handleUpdate} />
           )}
-          {(tab === 'tresorerie' || tab === 'comptabilite' || tab === 'sycebnl' || tab === 'investissements' || tab === 'dons') && (
+          {(tab === 'tresorerie' || tab === 'comptabilite' || tab === 'sycebnl' || tab === 'investissements' || tab === 'dons' || tab === 'donateurs') && (
             <FinanceSycebnlView mode={tab} db={db} onUpdate={handleUpdate} />
           )}
           {(tab === 'activites' || tab === 'beneficiaires' || tab === 'rapports') && (

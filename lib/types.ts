@@ -277,6 +277,18 @@ export interface AppelOffreMarche {
   statut: 'ouvert' | 'evaluation' | 'attribue' | 'commande_emise' | 'livre' | 'annule'
 }
 
+export interface Donateur {
+  id: string
+  code: string
+  nom: string
+  type_donateur: 'particulier' | 'entreprise' | 'fondation' | 'diaspora' | 'institution'
+  pays: string
+  telephone: string
+  email: string
+  adresse: string
+  notes: string
+}
+
 export interface DAssongDatabase {
   version: number
   organisation: OrganisationConfig
@@ -299,6 +311,7 @@ export interface DAssongDatabase {
   creances_dettes: CreanceDette[]
   indicateurs_se: IndicateurSuiviEval[]
   marches_commandes: AppelOffreMarche[]
+  donateurs: Donateur[]
   journal_audit: AuditEntry[]
 }
 

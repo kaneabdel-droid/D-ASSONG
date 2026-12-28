@@ -27,6 +27,9 @@ export default function HomePage() {
             <Link href="/demo" className="font-semibold text-primary hover:underline">
               Démo gratuite
             </Link>
+            <Link href="/guide" className="text-foreground-muted hover:text-foreground">
+              Guide utilisateur
+            </Link>
             <Link href="/tarifs" className="text-foreground-muted hover:text-foreground">
               Tarifs
             </Link>
@@ -112,10 +115,10 @@ export default function HomePage() {
         {/* Modules */}
         <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: HandCoins, title: 'Subventions & Budgets', desc: 'Conventions bailleurs, suivi budgétaire par ligne, engagements et demandes de fonds multi-niveaux.' },
-            { icon: FileSpreadsheet, title: 'États Financiers Multi-Pays', desc: 'SYCEBNL (Normal & SMT), Maroc CGNC, Mauritanie PCM, Nigéria & Ghana IPSAS avec export liasse PDF 5 pages.' },
-            { icon: FolderKanban, title: 'Projets & Activités', desc: 'Programmes, formations, accompagnements, coachings, ateliers et rapports d’impact.' },
-            { icon: Users, title: 'Bénéficiaires & Dons', desc: 'Registre des bénéficiaires, dotations, dons en nature/numéraire, reçus fiscaux et immobilisations.' },
+            { icon: HandCoins, title: 'Subventions, Budgets & Marchés', desc: 'Conventions bailleurs, suivi budgétaire, demandes de fonds, appels d’offres, commandes, créances & dettes.' },
+            { icon: FileSpreadsheet, title: 'États Financiers & Ratios', desc: 'SYCEBNL (Normal & SMT), Maroc CGNC, Mauritanie PCM, Nigéria & Ghana IPSAS, ratios financiers & export liasse PDF 5 pages.' },
+            { icon: FolderKanban, title: 'Projets, Activités & S&E', desc: 'Programmes, formations, coachings, indicateurs de Suivi-Évaluation (S&E), stocks & personnel RH.' },
+            { icon: Users, title: 'Donateurs & Bénéficiaires', desc: 'Registre Donateurs avec cumul, dotations, dons, reçus fiscaux, bénéficiaires & statistiques détaillées.' },
           ].map((f) => {
             const Icon = f.icon
             return (

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Download, Plus, Trash2 } from 'lucide-react'
-import type { DAssongDatabase, DotationDon, EcritureComptable, Investissement, MouvementTresorerie } from '@/lib/types'
+import type { DAssongDatabase, Donateur, DotationDon, EcritureComptable, Investissement, MouvementTresorerie } from '@/lib/types'
 import { calculerSycebnlNormal, calculerSycebnlSmt, exporterLiasseSycebnlPDF, type RegimeSycebnl } from '@/lib/sycebnl'
 import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
 import { exporterRapportTresoreriePDF } from '@/lib/reports-pdf'
@@ -13,7 +13,7 @@ export function FinanceSycebnlView({
   db,
   onUpdate,
 }: {
-  mode: 'tresorerie' | 'comptabilite' | 'sycebnl' | 'investissements' | 'dons'
+  mode: 'tresorerie' | 'comptabilite' | 'sycebnl' | 'investissements' | 'dons' | 'donateurs'
   db: DAssongDatabase
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
@@ -50,6 +50,32 @@ export function FinanceSycebnlView({
   const [donateur, setDonateur] = useState('')
   const [donVal, setDonVal] = useState('')
   const [donDesc, setDonDesc] = useState('')
+
+  // Registre Donateurs form
+  const [regNom, setRegNom] = useState('')
+  const [regType, setRegType] = useState<Donateur['type_donateur']>('particulier')
+  const [regPays, setRegPays] = useState('Sénégal')
+  const [regTel, setRegTel] = useState('')
+  const [regEmail, setRegEmail] = useState('')
+  const [regNotes, setRegNotes] = useState('')
+
+  const addDonateur = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!regNom.trim()) return
+    const item: Donateur = {
+      id: `donat-${Date.now()}`,
+      code: `DON-${String(db.donateurs.length + 1).padStart(3, '0')}`,
+      nom: regNom.trim(),
+      type_donateur: regType,
+      pays: regPays.trim() || 'Sénégal',
+      telephone: regTel.trim(),
+      email: regEmail.trim(),
+      adresse: '',
+      notes: regNotes.trim(),
+    }
+    onUpdate({ ...db, donateurs: [item, ...db.donateurs] }, 'CREATION', 'donateur', `${item.code} — ${item.nom}`)
+    setRegNom(''); setRegTel(''); setRegEmail(''); setRegNotes('')
+  }
 
   const addMouvement = (e: React.FormEvent) => {
     e.preventDefault()
@@ -599,6 +625,75 @@ export function FinanceSycebnlView({
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
+
+  if (mode === 'donateurs') {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold">Registre des Donateurs & Mécènes</h1>
+          <p className="text-sm text-foreground-muted">Suivi nominatif des donateurs particuliers, entreprises, diaspora et fondations avec cumul automatique des dons.</p>
+        </div>
+        <form onSubmit={addDonateur} className="rounded-xl border border-surface-border bg-surface p-4">
+          <div className="grid gap-3 sm:grid-cols-6">
+            <input value={regNom} onChange={(e) => setRegNom(e.target.value)} placeholder="Nom / Raison sociale *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
+            <select value={regType} onChange={(e) => setRegType(e.target.value as Donateur['type_donateur'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <option value="particulier">Particulier</option>
+              <option value="entreprise">Entreprise / Mécène</option>
+              <option value="fondation">Fondation</option>
+              <option value="diaspora">Diaspora</option>
+              <option value="institution">Institution</option>
+            </select>
+            <input value={regPays} onChange={(e) => setRegPays(e.target.value)} placeholder="Pays" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <input value={regTel} onChange={(e) => setRegTel(e.target.value)} placeholder="Téléphone" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <input value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="Email" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <input value={regNotes} onChange={(e) => setRegNotes(e.target.value)} placeholder="Notes / Préférences" className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-4" />
+            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover sm:col-span-2">
+              <Plus className="h-4 w-4" /> Inscrire au registre
+            </button>
+          </div>
+        </form>
+
+        <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-surface-border bg-sidebar text-xs uppercase text-foreground-muted">
+              <tr>
+                <th className="px-4 py-3">Code</th>
+                <th className="px-4 py-3">Donateur</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Contact</th>
+                <th className="px-4 py-3 text-right">Dons enregistrés</th>
+                <th className="px-4 py-3 text-right">Cumul</th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-border">
+              {db.donateurs.map((d) => {
+                const donsAssocies = db.dotations_dons.filter(
+                  (x) => x.partenaire_id === d.id || x.donateur.toLowerCase() === d.nom.toLowerCase()
+                )
+                const cumul = donsAssocies.reduce((s, x) => s + x.valeur_estimee, 0)
+                return (
+                  <tr key={d.id}>
+                    <td className="px-4 py-3 font-mono font-semibold text-primary">{d.code}</td>
+                    <td className="px-4 py-3 font-medium">{d.nom} <span className="block text-xs text-foreground-muted">{d.pays} {d.notes ? `· ${d.notes}` : ''}</span></td>
+                    <td className="px-4 py-3"><span className="rounded-full bg-accent-clair px-2 py-0.5 text-xs font-medium text-primary">{d.type_donateur}</span></td>
+                    <td className="px-4 py-3 text-xs text-foreground-muted">{d.telephone} {d.email}</td>
+                    <td className="px-4 py-3 text-right">{donsAssocies.length}</td>
+                    <td className="px-4 py-3 text-right font-bold text-success tabular-nums">{fmt(cumul)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button onClick={() => onUpdate({ ...db, donateurs: db.donateurs.filter((x) => x.id !== d.id) }, 'SUPPRESSION', 'donateur', d.code)} className="text-danger">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
