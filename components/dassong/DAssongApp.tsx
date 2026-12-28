@@ -67,11 +67,12 @@ const NAV_ITEMS = [
 
 const TRIAL_KEY_STORAGE = 'dassong_trial_payload'
 
-export function DAssongApp() {
+export function DAssongApp({ initialDemo = false }: { initialDemo?: boolean }) {
   const [db, setDb] = useState<DAssongDatabase | null>(null)
   const [tab, setTab] = useState('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [deviceId, setDeviceId] = useState('DEV-LOCAL')
+  const [isDemo, setIsDemo] = useState(initialDemo)
   const [licenseEval, setLicenseEval] = useState<LicenseEvaluation>({ state: 'missing', message: 'Vérification...' })
   const [gateKey, setGateKey] = useState('')
   const [gateError, setGateError] = useState<string | null>(null)
@@ -79,6 +80,8 @@ export function DAssongApp() {
   useEffect(() => {
     let mounted = true
       ; (async () => {
+        const params = new URLSearchParams(window.location.search)
+        const demoParam = initialDemo || params.get('demo') === '1'
         const devId = getOrCreateDeviceId()
         const lastSeen = touchLastSeen()
         const loadedDb = await loadDatabase()
@@ -98,12 +101,13 @@ export function DAssongApp() {
         if (!mounted) return
         setDeviceId(devId)
         setDb(loadedDb)
+        setIsDemo(demoParam && !rawKey)
         setLicenseEval(evaluateLicensePayload(payload, devId, lastSeen))
       })()
     return () => {
       mounted = false
     }
-  }, [])
+  }, [initialDemo])
 
   const handleUpdate = async (next: DAssongDatabase, action: string, entite: string, details: string) => {
     const audited = withAudit(next, next.utilisateurs[0]?.nom_complet || 'Utilisateur', next.utilisateurs[0]?.role || 'admin', action, entite, details)
@@ -144,9 +148,11 @@ export function DAssongApp() {
     )
   }
 
-  const isLocked = ['missing', 'invalid', 'device_mismatch', 'clock_tampered', 'suspended', 'trial_expired', 'annual_expired'].includes(
-    licenseEval.state
-  )
+  const isLocked =
+    !isDemo &&
+    ['missing', 'invalid', 'device_mismatch', 'clock_tampered', 'suspended', 'trial_expired', 'annual_expired'].includes(
+      licenseEval.state
+    )
 
   if (isLocked) {
     return (
@@ -275,6 +281,28 @@ export function DAssongApp() {
           </button>
           <span className="text-xs font-mono text-primary">{db.organisation.sigle}</span>
         </header>
+
+        {isDemo && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-primary/20 bg-accent-clair/60 px-4 py-2 text-xs">
+            <span>
+              <strong>Démo Gratuite Interactive D-ASSONG</strong> — Explorez tous les modules librement (données de démonstration locales).
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setIsDemo(false)
+                  setTab('parametres')
+                }}
+                className="rounded-md bg-primary px-3 py-1 font-semibold text-primary-foreground hover:bg-primary-hover"
+              >
+                Activer une licence / Essai 7j
+              </button>
+              <Link href="/tarifs" className="font-semibold text-primary hover:underline">
+                Tarifs →
+              </Link>
+            </div>
+          </div>
+        )}
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {tab === 'dashboard' && <DashboardView db={db} onNavigate={setTab} />}
