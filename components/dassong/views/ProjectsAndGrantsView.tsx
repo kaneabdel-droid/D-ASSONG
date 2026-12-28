@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import type { DAssongDatabase, Partenaire, Programme, Projet, Subvention } from '@/lib/types'
 import { formatMontantEspace } from '@/lib/format'
+import { imprimerListePartenairesPDF, imprimerListeSubventionsPDF } from '@/lib/documents-pdf'
 
 export function ProjectsAndGrantsView({
   mode,
@@ -307,7 +308,15 @@ export function ProjectsAndGrantsView({
   if (mode === 'subventions') {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold">Subventions & Conventions Bailleurs</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Subventions & Conventions Bailleurs</h1>
+          <button
+            onClick={() => imprimerListeSubventionsPDF(db)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+          >
+            <Printer className="h-4 w-4" /> Imprimer liste (PDF)
+          </button>
+        </div>
         <form onSubmit={saveSubvention} className="rounded-xl border border-surface-border bg-surface p-4">
           <h2 className="mb-3 font-semibold">{editSubId ? 'Modifier la Subvention' : 'Enregistrer une Subvention'}</h2>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -391,7 +400,15 @@ export function ProjectsAndGrantsView({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Partenaires & Bailleurs de Fonds</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Partenaires & Bailleurs de Fonds</h1>
+        <button
+          onClick={() => imprimerListePartenairesPDF(db)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+        >
+          <Printer className="h-4 w-4" /> Imprimer liste (PDF)
+        </button>
+      </div>
       <form onSubmit={addPartenaire} className="rounded-xl border border-surface-border bg-surface p-4">
         <div className="grid gap-3 sm:grid-cols-5">
           <input value={partNom} onChange={(e) => setPartNom(e.target.value)} placeholder="Nom du partenaire / bailleur *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />

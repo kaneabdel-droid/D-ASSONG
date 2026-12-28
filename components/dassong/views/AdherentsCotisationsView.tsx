@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Plus, Printer, Pencil, Trash2 } from 'lucide-react'
 import type { Adherent, Cotisation, DAssongDatabase } from '@/lib/types'
 import { formatMontantEspace } from '@/lib/format'
-import { imprimerRecuCotisationPDF } from '@/lib/documents-pdf'
+import { imprimerListeAdherentsPDF, imprimerRecuCotisationPDF } from '@/lib/documents-pdf'
 
 export function AdherentsCotisationsView({
   db,
@@ -120,13 +120,21 @@ export function AdherentsCotisationsView({
             {db.adherents.length} adhérents · Recouvrement cotisations : <strong>{tauxRecouvrement}%</strong> ({fmt(totalPaye)} / {fmt(totalDu)})
           </p>
         </div>
-        <div className="inline-flex rounded-lg border border-surface-border bg-surface p-1">
-          <button onClick={() => setTab('adherents')} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${tab === 'adherents' ? 'bg-primary text-primary-foreground' : 'text-foreground-muted'}`}>
-            Adhérents ({db.adherents.length})
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => imprimerListeAdherentsPDF(db)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-surface px-3 py-1.5 text-xs font-semibold hover:bg-sidebar"
+          >
+            <Printer className="h-4 w-4" /> Imprimer liste adhérents (PDF)
           </button>
-          <button onClick={() => setTab('cotisations')} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${tab === 'cotisations' ? 'bg-primary text-primary-foreground' : 'text-foreground-muted'}`}>
-            Cotisations ({db.cotisations.length})
-          </button>
+          <div className="inline-flex rounded-lg border border-surface-border bg-surface p-1">
+            <button onClick={() => setTab('adherents')} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${tab === 'adherents' ? 'bg-primary text-primary-foreground' : 'text-foreground-muted'}`}>
+              Adhérents ({db.adherents.length})
+            </button>
+            <button onClick={() => setTab('cotisations')} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${tab === 'cotisations' ? 'bg-primary text-primary-foreground' : 'text-foreground-muted'}`}>
+              Cotisations ({db.cotisations.length})
+            </button>
+          </div>
         </div>
       </div>
 

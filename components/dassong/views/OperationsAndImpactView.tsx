@@ -1,11 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import type { Activite, Beneficiaire, DAssongDatabase } from '@/lib/types'
 import { exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
 import { formatMontantEspace } from '@/lib/format'
-import { calculerTrancheAge } from '@/lib/documents-pdf'
+import { calculerTrancheAge, imprimerListeActivitesPDF, imprimerListeBeneficiairesPDF } from '@/lib/documents-pdf'
 
 export function OperationsAndImpactView({
   mode,
@@ -136,7 +136,15 @@ export function OperationsAndImpactView({
   if (mode === 'activites') {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold">Activités — Formations, Accompagnements & Coaching</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Activités — Formations, Accompagnements & Coaching</h1>
+          <button
+            onClick={() => imprimerListeActivitesPDF(db)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+          >
+            <Printer className="h-4 w-4" /> Imprimer liste (PDF)
+          </button>
+        </div>
         <form onSubmit={saveActivite} className="rounded-xl border border-surface-border bg-surface p-4">
           <div className="grid gap-3 sm:grid-cols-6">
             <select value={actType} onChange={(e) => setActType(e.target.value as Activite['type_activite'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
@@ -230,7 +238,15 @@ export function OperationsAndImpactView({
   if (mode === 'beneficiaires') {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold">Bénéficiaires & Suivi d’Impact (Genre & Âge)</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Bénéficiaires & Suivi d’Impact (Genre & Âge)</h1>
+          <button
+            onClick={() => imprimerListeBeneficiairesPDF(db)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+          >
+            <Printer className="h-4 w-4" /> Imprimer liste (PDF)
+          </button>
+        </div>
         <form onSubmit={saveBeneficiaire} className="rounded-xl border border-surface-border bg-surface p-4">
           <div className="grid gap-3 sm:grid-cols-6">
             <input value={benNom} onChange={(e) => setBenNom(e.target.value)} placeholder="Nom complet / Groupement *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />

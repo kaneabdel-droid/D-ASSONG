@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Plus, CheckCircle2, Trash2, Printer } from 'lucide-react'
 import type { AppelOffreMarche, CreanceDette, DAssongDatabase } from '@/lib/types'
 import { formatMontantEspace } from '@/lib/format'
-import { imprimerBonCommandeOuMarchePDF } from '@/lib/documents-pdf'
+import { imprimerBonCommandeOuMarchePDF, imprimerListeCommandesPDF, imprimerListeCreancesDettesPDF } from '@/lib/documents-pdf'
 
 export function ProcurementAndDebtsView({
   mode,
@@ -94,9 +94,15 @@ export function ProcurementAndDebtsView({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">Suivi des Créances & Dettes</h1>
-          <div className="flex gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="rounded-lg bg-accent-clair px-3 py-1.5 font-semibold text-primary">Créances à recouvrer : {fmt(totalCreances)}</span>
             <span className="rounded-lg bg-warning/15 px-3 py-1.5 font-semibold text-secondary">Dettes à payer : {fmt(totalDettes)}</span>
+            <button
+              onClick={() => imprimerListeCreancesDettesPDF(db)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+            >
+              <Printer className="h-4 w-4" /> Imprimer état (PDF)
+            </button>
           </div>
         </div>
 
@@ -168,7 +174,15 @@ export function ProcurementAndDebtsView({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Commandes, Appels d’Offres & Marchés</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Commandes, Appels d’Offres & Marchés</h1>
+        <button
+          onClick={() => imprimerListeCommandesPDF(db)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+        >
+          <Printer className="h-4 w-4" /> Imprimer liste (PDF)
+        </button>
+      </div>
       <form onSubmit={addMarche} className="rounded-xl border border-surface-border bg-surface p-4">
         <div className="grid gap-3 sm:grid-cols-6">
           <select value={mProc} onChange={(e) => setMProc(e.target.value as AppelOffreMarche['type_procedure'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">

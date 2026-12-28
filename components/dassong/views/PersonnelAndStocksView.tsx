@@ -6,7 +6,7 @@ import type { ArticleStock, CongeRH, DAssongDatabase, PersonnelMembre, PointageR
 import { formatMontantEspace, formatNombreEspace } from '@/lib/format'
 import { calculerBulletinPaie, REGLES_PAIE_ONG } from '@/lib/rh-sycebnl'
 import type { ReferentielOngCode } from '@/lib/referentiels-ong'
-import { imprimerBonLivraisonStockPDF, imprimerBulletinPaiePDF, imprimerFeuillePointagePDF } from '@/lib/documents-pdf'
+import { imprimerBonLivraisonStockPDF, imprimerBulletinPaiePDF, imprimerFeuillePointagePDF, imprimerListePersonnelPDF, imprimerListeStocksPDF } from '@/lib/documents-pdf'
 
 export function PersonnelAndStocksView({
   mode,
@@ -211,6 +211,14 @@ export function PersonnelAndStocksView({
 
         {rhTab === 'equipe' && (
           <>
+            <div className="flex justify-end">
+              <button
+                onClick={() => imprimerListePersonnelPDF(db)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+              >
+                <Printer className="h-4 w-4" /> Imprimer liste du personnel (PDF)
+              </button>
+            </div>
             <form onSubmit={savePersonnel} className="rounded-xl border border-surface-border bg-surface p-4">
               <div className="grid gap-3 sm:grid-cols-6">
                 <input value={pNom} onChange={(e) => setPNom(e.target.value)} placeholder="Nom complet *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
@@ -447,9 +455,14 @@ export function PersonnelAndStocksView({
           <h1 className="text-2xl font-bold">Gestion des Stocks, Kits & Fournitures</h1>
           <p className="text-sm text-foreground-muted">Valorisation totale : <strong>{fmt(valeurTotale)}</strong> · {db.stocks.filter((s) => s.quantite_stock <= s.seuil_alerte).length} alerte(s) seuil</p>
         </div>
-        <button onClick={() => imprimerBonLivraisonStockPDF(db, db.stocks)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-          <Printer className="h-4 w-4" /> Bon de Livraison / Inventaire (PDF)
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => imprimerListeStocksPDF(db)} className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-surface px-4 py-2 text-sm font-medium hover:bg-sidebar">
+            <Printer className="h-4 w-4" /> Liste des stocks (PDF)
+          </button>
+          <button onClick={() => imprimerBonLivraisonStockPDF(db, db.stocks)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+            <Printer className="h-4 w-4" /> Bon de Livraison / Inventaire (PDF)
+          </button>
+        </div>
       </div>
 
       <form onSubmit={addStock} className="rounded-xl border border-surface-border bg-surface p-4">

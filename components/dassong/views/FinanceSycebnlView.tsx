@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import type { DAssongDatabase, Donateur, DotationDon, EcritureComptable, Investissement, MouvementTresorerie } from '@/lib/types'
 import { calculerSycebnlNormal, calculerSycebnlSmt, exporterLiasseSycebnlPDF, type RegimeSycebnl } from '@/lib/sycebnl'
 import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
 import { exporterRapportTresoreriePDF } from '@/lib/reports-pdf'
+import { imprimerJournalComptablePDF, imprimerJournalTresoreriePDF, imprimerListeInvestissementsPDF } from '@/lib/documents-pdf'
 import { formatMontantEspace } from '@/lib/format'
 
 export function FinanceSycebnlView({
@@ -38,6 +39,20 @@ export function FinanceSycebnlView({
   const [ecLibelle, setEcLibelle] = useState('')
   const [ecDebit, setEcDebit] = useState('')
   const [ecCredit, setEcCredit] = useState('')
+
+  // Filtres Journal de trésorerie
+  const [fMvCompte, setFMvCompte] = useState('ALL')
+  const [fMvType, setFMvType] = useState<'ALL' | 'encaissement' | 'decaissement'>('ALL')
+  const [fMvMode, setFMvMode] = useState('ALL')
+  const [fMvDebut, setFMvDebut] = useState('')
+  const [fMvFin, setFMvFin] = useState('')
+  const [fMvQ, setFMvQ] = useState('')
+
+  // Filtres Journal comptable
+  const [fEcJournal, setFEcJournal] = useState('ALL')
+  const [fEcDebut, setFEcDebut] = useState('')
+  const [fEcFin, setFEcFin] = useState('')
+  const [fEcQ, setFEcQ] = useState('')
 
   // Investissements form
   const [editInvId, setEditInvId] = useState<string | null>(null)
@@ -227,16 +242,36 @@ export function FinanceSycebnlView({
 
   if (mode === 'tresorerie') {
     const soldeTotal = db.comptes_tresorerie.reduce((s, c) => s + c.solde_actuel, 0)
+    const mouvementsFiltres = db.mouvements_tresorerie.filter((m) => {
+      if (fMvCompte !== 'ALL' && m.compte_id !== fMvCompte) return false
+      if (fMvType !== 'ALL' && m.type_mouvement !== fMvType) return false
+      if (fMvMode !== 'ALL' && m.mode_paiement !== fMvMode) return false
+      if (fMvDebut && m.date_operation < fMvDebut) return false
+      if (fMvFin && m.date_operation > fMvFin) return false
+      if (fMvQ.trim()) {
+        const q = fMvQ.trim().toLowerCase()
+        if (!`${m.libelle} ${m.categorie} ${m.reference_piece}`.toLowerCase().includes(q)) return false
+      }
+      return true
+    })
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">Trésorerie & Rapports</h1>
-          <button
-            onClick={() => exporterRapportTresoreriePDF(db)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
-          >
-            <Download className="h-4 w-4" /> Rapport de Trésorerie (PDF)
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => imprimerJournalTresoreriePDF(db, mouvementsFiltres)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-surface px-4 py-2 text-sm font-medium hover:bg-sidebar"
+            >
+              <Printer className="h-4 w-4" /> Imprimer journal (PDF)
+            </button>
+            <button
+              onClick={() => exporterRapportTresoreriePDF(db)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+            >
+              <Download className="h-4 w-4" /> Rapport de Trésorerie (PDF)
+            </button>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -290,6 +325,41 @@ export function FinanceSycebnlView({
           </div>
         </form>
 
+        <div className="rounded-xl border border-surface-border bg-surface p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Filtres du Journal de Trésorerie ({mouvementsFiltres.length} / {db.mouvements_tresorerie.length})</h2>
+            <button
+              type="button"
+              onClick={() => { setFMvCompte('ALL'); setFMvType('ALL'); setFMvMode('ALL'); setFMvDebut(''); setFMvFin(''); setFMvQ('') }}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Réinitialiser les filtres
+            </button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-6">
+            <select value={fMvCompte} onChange={(e) => setFMvCompte(e.target.value)} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
+              <option value="ALL">Tous les comptes</option>
+              {db.comptes_tresorerie.map((c) => <option key={c.id} value={c.id}>{c.intitule}</option>)}
+            </select>
+            <select value={fMvType} onChange={(e) => setFMvType(e.target.value as 'ALL' | 'encaissement' | 'decaissement')} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
+              <option value="ALL">Tous types</option>
+              <option value="encaissement">Encaissements</option>
+              <option value="decaissement">Décaissements</option>
+            </select>
+            <select value={fMvMode} onChange={(e) => setFMvMode(e.target.value)} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
+              <option value="ALL">Tous modes</option>
+              <option value="virement">Virement</option>
+              <option value="especes">Espèces</option>
+              <option value="cheque">Chèque</option>
+              <option value="wave">Wave</option>
+              <option value="orange_money">Orange Money</option>
+            </select>
+            <input type="date" value={fMvDebut} onChange={(e) => setFMvDebut(e.target.value)} title="Date début" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+            <input type="date" value={fMvFin} onChange={(e) => setFMvFin(e.target.value)} title="Date fin" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+            <input value={fMvQ} onChange={(e) => setFMvQ(e.target.value)} placeholder="Rechercher libellé, réf..." className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+          </div>
+        </div>
+
         <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-surface-border bg-sidebar text-xs uppercase text-foreground-muted">
@@ -304,7 +374,7 @@ export function FinanceSycebnlView({
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border">
-              {db.mouvements_tresorerie.map((m) => (
+              {mouvementsFiltres.map((m) => (
                 <tr key={m.id}>
                   <td className="px-4 py-3">{m.date_operation}</td>
                   <td className="px-4 py-3">
@@ -346,9 +416,27 @@ export function FinanceSycebnlView({
   }
 
   if (mode === 'comptabilite') {
+    const ecrituresFiltrees = db.ecritures_comptables.filter((e) => {
+      if (fEcJournal !== 'ALL' && e.journal !== fEcJournal) return false
+      if (fEcDebut && e.date_ecriture < fEcDebut) return false
+      if (fEcFin && e.date_ecriture > fEcFin) return false
+      if (fEcQ.trim()) {
+        const q = fEcQ.trim().toLowerCase()
+        if (!`${e.compte_sycebnl} ${e.libelle_compte} ${e.libelle_ecriture} ${e.numero_piece}`.toLowerCase().includes(q)) return false
+      }
+      return true
+    })
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold">Comptabilité SYCEBNL — Journaux & Écritures</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Comptabilité SYCEBNL — Journaux & Écritures</h1>
+          <button
+            onClick={() => imprimerJournalComptablePDF(db, ecrituresFiltrees)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+          >
+            <Printer className="h-4 w-4" /> Imprimer journal comptable (PDF)
+          </button>
+        </div>
         <form onSubmit={addEcriture} className="rounded-xl border border-surface-border bg-surface p-4">
           <div className="grid gap-3 sm:grid-cols-6">
             <select value={ecJournal} onChange={(e) => setEcJournal(e.target.value as EcritureComptable['journal'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
@@ -369,6 +457,32 @@ export function FinanceSycebnlView({
           </div>
         </form>
 
+        <div className="rounded-xl border border-surface-border bg-surface p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Filtres du Journal Comptable ({ecrituresFiltrees.length} / {db.ecritures_comptables.length})</h2>
+            <button
+              type="button"
+              onClick={() => { setFEcJournal('ALL'); setFEcDebut(''); setFEcFin(''); setFEcQ('') }}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Réinitialiser les filtres
+            </button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-4">
+            <select value={fEcJournal} onChange={(e) => setFEcJournal(e.target.value)} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
+              <option value="ALL">Tous les journaux</option>
+              <option value="BQ">BQ — Banque</option>
+              <option value="CA">CA — Caisse</option>
+              <option value="AC">AC — Achats</option>
+              <option value="VT">VT — Ressources/Dons</option>
+              <option value="OD">OD — Opérations Diverses</option>
+            </select>
+            <input type="date" value={fEcDebut} onChange={(e) => setFEcDebut(e.target.value)} title="Date début" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+            <input type="date" value={fEcFin} onChange={(e) => setFEcFin(e.target.value)} title="Date fin" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+            <input value={fEcQ} onChange={(e) => setFEcQ(e.target.value)} placeholder="Compte, libellé, pièce..." className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+          </div>
+        </div>
+
         <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-surface-border bg-sidebar text-xs uppercase text-foreground-muted">
@@ -382,7 +496,7 @@ export function FinanceSycebnlView({
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border">
-              {db.ecritures_comptables.map((e) => (
+              {ecrituresFiltrees.map((e) => (
                 <tr key={e.id}>
                   <td className="px-4 py-3">{e.date_ecriture}</td>
                   <td className="px-4 py-3 font-mono font-semibold text-primary">{e.journal}</td>
@@ -665,7 +779,15 @@ export function FinanceSycebnlView({
   if (mode === 'investissements') {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold">Investissements & Immobilisations</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">Investissements & Immobilisations</h1>
+          <button
+            onClick={() => imprimerListeInvestissementsPDF(db)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+          >
+            <Printer className="h-4 w-4" /> Imprimer liste (PDF)
+          </button>
+        </div>
         <form onSubmit={addInvestissement} className="rounded-xl border border-surface-border bg-surface p-4">
           <div className="grid gap-3 sm:grid-cols-5">
             <input value={invCode} onChange={(e) => setInvCode(e.target.value)} placeholder="Code immo" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />

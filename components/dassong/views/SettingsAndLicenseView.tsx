@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { ShieldCheck, KeyRound, Download, Upload, RotateCcw, Plus } from 'lucide-react'
+import { ShieldCheck, KeyRound, Download, Upload, RotateCcw, Plus, Printer } from 'lucide-react'
 import type { DAssongDatabase, RoleUtilisateur, UtilisateurLocal } from '@/lib/types'
 import { exportEncryptedBackup, importEncryptedBackup } from '@/lib/backup-crypto'
 import { createSeedDatabase } from '@/lib/local-db'
 import { verifyLicenseKey, type LicenseEvaluation } from '@/lib/license-crypto'
+import { imprimerJournalAuditPDF } from '@/lib/documents-pdf'
 
 export function SettingsAndLicenseView({
   db,
@@ -32,6 +33,9 @@ export function SettingsAndLicenseView({
 
   const [backupPwd, setBackupPwd] = useState('')
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
+
+  const [fAuditAction, setFAuditAction] = useState('ALL')
+  const [fAuditQ, setFAuditQ] = useState('')
 
   const [uNom, setUNom] = useState('')
   const [uId, setUId] = useState('')
@@ -228,20 +232,49 @@ export function SettingsAndLicenseView({
       </div>
 
       {/* Journal d'audit */}
-      <div className="rounded-xl border border-surface-border bg-surface p-5">
-        <h2 className="mb-3 font-bold">Journal d’Audit Immuable (50 dernières actions)</h2>
-        <div className="max-h-60 overflow-y-auto divide-y divide-surface-border text-xs">
-          {db.journal_audit.slice(0, 50).map((a) => (
-            <div key={a.id} className="flex items-center justify-between py-2">
-              <div>
-                <span className="font-mono font-semibold text-primary">{a.action}</span>{' '}
-                <span className="font-medium">[{a.entite}]</span> {a.details}
+      {(() => {
+        const actionsUniques = Array.from(new Set(db.journal_audit.map((a) => a.action)))
+        const auditFiltre = db.journal_audit.filter((a) => {
+          if (fAuditAction !== 'ALL' && a.action !== fAuditAction) return false
+          if (fAuditQ.trim()) {
+            const q = fAuditQ.trim().toLowerCase()
+            if (!`${a.action} ${a.entite} ${a.details} ${a.acteur_nom}`.toLowerCase().includes(q)) return false
+          }
+          return true
+        })
+        return (
+          <div className="rounded-xl border border-surface-border bg-surface p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold">Journal d’Audit Immuable ({auditFiltre.length} / {db.journal_audit.length})</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={fAuditAction} onChange={(e) => setFAuditAction(e.target.value)} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
+                  <option value="ALL">Toutes actions</option>
+                  {actionsUniques.map((act) => <option key={act} value={act}>{act}</option>)}
+                </select>
+                <input value={fAuditQ} onChange={(e) => setFAuditQ(e.target.value)} placeholder="Filtrer entité, détails..." className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+                <button
+                  type="button"
+                  onClick={() => imprimerJournalAuditPDF(db, auditFiltre)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold hover:bg-sidebar"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Imprimer (PDF)
+                </button>
               </div>
-              <span className="text-foreground-muted">{a.created_at.slice(0, 16).replace('T', ' ')}</span>
             </div>
-          ))}
-        </div>
-      </div>
+            <div className="max-h-60 overflow-y-auto divide-y divide-surface-border text-xs">
+              {auditFiltre.slice(0, 100).map((a) => (
+                <div key={a.id} className="flex items-center justify-between py-2">
+                  <div>
+                    <span className="font-mono font-semibold text-primary">{a.action}</span>{' '}
+                    <span className="font-medium">[{a.entite}]</span> {a.details}
+                  </div>
+                  <span className="text-foreground-muted">{a.created_at.slice(0, 16).replace('T', ' ')}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

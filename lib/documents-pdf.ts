@@ -6,9 +6,12 @@ import type {
   Adherent,
   AppelOffreMarche,
   ArticleStock,
+  AuditEntry,
   BulletinPaie,
   Cotisation,
   DAssongDatabase,
+  EcritureComptable,
+  MouvementTresorerie,
   PersonnelMembre,
   PointageRH,
   TrancheAge,
@@ -282,5 +285,324 @@ export function imprimerRapportSuiviEvalPDF(db: DAssongDatabase) {
     }),
   })
   doc.save(`rapport-suivi-evaluation-${Date.now()}.pdf`)
+}
+
+function enTeteListePDF(doc: jsPDF, titre: string, db: DAssongDatabase, sousTitre?: string) {
+  doc.setFontSize(14)
+  doc.text(`${titre} — ${db.organisation.nom}`, 14, 16)
+  doc.setFontSize(9.5)
+  doc.text(
+    sousTitre || `Exercice ${db.organisation.exercice_courant} · Édité le ${new Date().toLocaleDateString('fr-FR')} via D-ASSONG`,
+    14,
+    22
+  )
+}
+
+export function imprimerListePartenairesPDF(db: DAssongDatabase) {
+  const doc = new jsPDF()
+  enTeteListePDF(doc, 'LISTE DES PARTENAIRES & BAILLEURS', db)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Partenaire', 'Type', 'Pays', 'Email', 'Téléphone']],
+    body: db.partenaires.map((p) => [p.nom, p.type_partenaire, p.pays, p.email || '—', p.telephone || '—']),
+  })
+  doc.save(`liste-partenaires-${Date.now()}.pdf`)
+}
+
+export function imprimerListeBeneficiairesPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  enTeteListePDF(doc, 'LISTE DES BÉNÉFICIAIRES', db, `Total : ${db.beneficiaires.length} bénéficiaire(s) · Édité le ${new Date().toLocaleDateString('fr-FR')}`)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Code', 'Nom complet', 'Type', 'Genre', 'Âge', 'Tranche d’âge', 'Téléphone', 'Localité', 'Projet']],
+    body: db.beneficiaires.map((b) => {
+      const pr = db.projets.find((x) => x.id === b.projet_id)
+      return [
+        b.code,
+        b.nom_complet,
+        b.type_beneficiaire,
+        b.genre || '—',
+        b.age != null ? String(b.age) : '—',
+        calculerTrancheAge(b.age, db.tranches_age),
+        b.telephone || '—',
+        b.localite || '—',
+        pr ? `${pr.code}` : '—',
+      ]
+    }),
+  })
+  doc.save(`liste-beneficiaires-${Date.now()}.pdf`)
+}
+
+export function imprimerListeActivitesPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  enTeteListePDF(doc, 'LISTE DES ACTIVITÉS', db)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Code', 'Type', 'Titre', 'Lieu', 'Date début', 'Formateur / Coach', 'Participants', 'Budget alloué', 'Statut']],
+    body: db.activites.map((a) => [
+      a.code,
+      a.type_activite,
+      a.titre,
+      a.lieu,
+      a.date_debut,
+      a.formateur_coach,
+      `${a.nb_participants_reels} / ${a.nb_participants_prevus}`,
+      fmt(a.budget_alloue),
+      a.statut,
+    ]),
+  })
+  doc.save(`liste-activites-${Date.now()}.pdf`)
+}
+
+export function imprimerListePersonnelPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const masse = db.personnel.filter((p) => p.statut === 'actif').reduce((s, p) => s + p.salaire_brut, 0)
+  enTeteListePDF(doc, 'LISTE DU PERSONNEL', db, `Effectif : ${db.personnel.length} · Masse salariale active : ${fmt(masse)}`)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Matricule', 'Nom complet', 'Poste', 'Département', 'Contrat', 'Embauche', 'Salaire brut', 'Téléphone', 'Statut']],
+    body: db.personnel.map((p) => [
+      p.matricule,
+      p.nom_complet,
+      p.poste,
+      p.departement,
+      p.type_contrat,
+      p.date_embauche,
+      fmt(p.salaire_brut),
+      p.telephone || '—',
+      p.statut,
+    ]),
+  })
+  doc.save(`liste-personnel-${Date.now()}.pdf`)
+}
+
+export function imprimerListeStocksPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const val = db.stocks.reduce((s, x) => s + x.quantite_stock * x.cout_unitaire, 0)
+  enTeteListePDF(doc, 'ÉTAT & LISTE DES STOCKS', db, `Articles : ${db.stocks.length} · Valorisation totale : ${fmt(val)}`)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Code', 'Désignation', 'Catégorie', 'Magasin', 'Stock', 'Seuil alerte', 'Coût unitaire', 'Valorisation', 'État']],
+    body: db.stocks.map((s) => [
+      s.code,
+      s.designation,
+      s.categorie,
+      s.magasin,
+      `${formatNombreEspace(s.quantite_stock)} ${s.unite}`,
+      `${formatNombreEspace(s.seuil_alerte)} ${s.unite}`,
+      fmt(s.cout_unitaire),
+      fmt(s.quantite_stock * s.cout_unitaire),
+      s.quantite_stock <= s.seuil_alerte ? 'ALERTE SEUIL' : 'Normal',
+    ]),
+  })
+  doc.save(`liste-stocks-${Date.now()}.pdf`)
+}
+
+export function imprimerListeCommandesPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  enTeteListePDF(doc, 'LISTE DES COMMANDES, APPELS D’OFFRES & MARCHÉS', db)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Référence', 'Procédure', 'Objet', 'Attributaire', 'Clôture', 'Budget estimé', 'Montant attribué', 'Statut']],
+    body: db.marches_commandes.map((m) => [
+      m.reference,
+      m.type_procedure.replace('_', ' '),
+      m.objet,
+      m.attributaire || '—',
+      m.date_cloture,
+      fmt(m.budget_estime),
+      fmt(m.montant_attribue),
+      m.statut,
+    ]),
+  })
+  doc.save(`liste-commandes-marches-${Date.now()}.pdf`)
+}
+
+export function imprimerListeAdherentsPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  enTeteListePDF(doc, 'REGISTRE DES ADHÉRENTS', db, `Total : ${db.adherents.length} adhérent(s) · Édité le ${new Date().toLocaleDateString('fr-FR')}`)
+  autoTable(doc, {
+    startY: 28,
+    head: [['N° Membre', 'Nom complet', 'Genre', 'Âge', 'Qualité', 'Téléphone', 'Email', 'Adhésion', 'Statut']],
+    body: db.adherents.map((a) => [
+      a.numero_membre,
+      a.nom_complet,
+      a.genre,
+      a.age != null ? String(a.age) : '—',
+      a.qualite,
+      a.telephone || '—',
+      a.email || '—',
+      a.date_adhesion,
+      a.statut,
+    ]),
+  })
+  doc.save(`liste-adherents-${Date.now()}.pdf`)
+}
+
+export function imprimerListeInvestissementsPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const totalOrigine = db.investissements.reduce((s, i) => s + i.valeur_origine, 0)
+  const totalVnc = db.investissements.reduce((s, i) => s + Math.max(0, i.valeur_origine - i.amortissement_cumule), 0)
+  enTeteListePDF(doc, 'REGISTRE DES INVESTISSEMENTS & IMMOBILISATIONS', db, `Valeur d’origine : ${fmt(totalOrigine)} · VNC totale : ${fmt(totalVnc)}`)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Code Immo', 'Désignation', 'Catégorie', 'Acquisition', 'Durée', 'Valeur origine', 'Amort. cumulé', 'VNC', 'État']],
+    body: db.investissements.map((i) => [
+      i.code_immo,
+      i.designation,
+      i.categorie,
+      i.date_acquisition,
+      `${i.duree_amortissement_ans} ans`,
+      fmt(i.valeur_origine),
+      fmt(i.amortissement_cumule),
+      fmt(Math.max(0, i.valeur_origine - i.amortissement_cumule)),
+      i.etat,
+    ]),
+  })
+  doc.save(`liste-investissements-${Date.now()}.pdf`)
+}
+
+export function imprimerListeSubventionsPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  enTeteListePDF(doc, 'LISTE DES SUBVENTIONS & CONVENTIONS BAILLEURS', db)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Convention', 'Intitulé', 'Bailleur', 'Projet', 'Accordé', 'Encaissé', 'Reste à recevoir', 'Statut']],
+    body: db.subventions.map((s) => {
+      const b = db.partenaires.find((p) => p.id === s.bailleur_id)?.nom || '—'
+      const pr = db.projets.find((p) => p.id === s.projet_id)?.code || '—'
+      return [
+        s.reference_convention,
+        s.intitule,
+        b,
+        pr,
+        fmt(s.montant_accorde),
+        fmt(s.montant_recu),
+        fmt(Math.max(0, s.montant_accorde - s.montant_recu)),
+        s.statut,
+      ]
+    }),
+  })
+  doc.save(`liste-subventions-${Date.now()}.pdf`)
+}
+
+export function imprimerJournalTresoreriePDF(
+  db: DAssongDatabase,
+  mouvements: MouvementTresorerie[] = db.mouvements_tresorerie,
+  sousTitre?: string
+) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const totalEnc = mouvements.filter((m) => m.type_mouvement === 'encaissement').reduce((s, m) => s + m.montant, 0)
+  const totalDec = mouvements.filter((m) => m.type_mouvement === 'decaissement').reduce((s, m) => s + m.montant, 0)
+  enTeteListePDF(
+    doc,
+    'JOURNAL DE TRÉSORERIE',
+    db,
+    sousTitre || `${mouvements.length} opération(s) · Encaissements : ${fmt(totalEnc)} · Décaissements : ${fmt(totalDec)}`
+  )
+  autoTable(doc, {
+    startY: 28,
+    head: [['Date', 'Réf.', 'Compte', 'Type', 'Catégorie', 'Libellé', 'Mode', 'Encaissement', 'Décaissement']],
+    body: [
+      ...mouvements.map((m) => {
+        const cpt = db.comptes_tresorerie.find((c) => c.id === m.compte_id)?.intitule || '—'
+        return [
+          m.date_operation,
+          m.reference_piece,
+          cpt,
+          m.type_mouvement,
+          m.categorie,
+          m.libelle,
+          m.mode_paiement,
+          m.type_mouvement === 'encaissement' ? fmt(m.montant) : '—',
+          m.type_mouvement === 'decaissement' ? fmt(m.montant) : '—',
+        ]
+      }),
+      ['TOTAUX', '', '', '', '', '', '', fmt(totalEnc), fmt(totalDec)],
+    ],
+  })
+  doc.save(`journal-tresorerie-${Date.now()}.pdf`)
+}
+
+export function imprimerJournalComptablePDF(
+  db: DAssongDatabase,
+  ecritures: EcritureComptable[] = db.ecritures_comptables,
+  sousTitre?: string
+) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const totalDebit = ecritures.reduce((s, e) => s + e.debit, 0)
+  const totalCredit = ecritures.reduce((s, e) => s + e.credit, 0)
+  enTeteListePDF(
+    doc,
+    'JOURNAL COMPTABLE & ÉCRITURES SYCEBNL',
+    db,
+    sousTitre || `${ecritures.length} écriture(s) · Total Débit : ${fmt(totalDebit)} · Total Crédit : ${fmt(totalCredit)}`
+  )
+  autoTable(doc, {
+    startY: 28,
+    head: [['Date', 'Journal', 'Pièce', 'Compte', 'Libellé compte', 'Libellé écriture', 'Débit', 'Crédit']],
+    body: [
+      ...ecritures.map((e) => [
+        e.date_ecriture,
+        e.journal,
+        e.numero_piece,
+        e.compte_sycebnl,
+        e.libelle_compte,
+        e.libelle_ecriture,
+        e.debit ? fmt(e.debit) : '—',
+        e.credit ? fmt(e.credit) : '—',
+      ]),
+      ['TOTAUX', '', '', '', '', '', fmt(totalDebit), fmt(totalCredit)],
+    ],
+  })
+  doc.save(`journal-comptable-${Date.now()}.pdf`)
+}
+
+export function imprimerListeCreancesDettesPDF(db: DAssongDatabase) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const totalCreances = db.creances_dettes.filter((x) => x.type_ecriture === 'creance').reduce((s, x) => s + (x.montant_total - x.montant_regle), 0)
+  const totalDettes = db.creances_dettes.filter((x) => x.type_ecriture === 'dette').reduce((s, x) => s + (x.montant_total - x.montant_regle), 0)
+  enTeteListePDF(
+    doc,
+    'ÉTAT DES CRÉANCES & DETTES',
+    db,
+    `Créances à recouvrer : ${fmt(totalCreances)} · Dettes à payer : ${fmt(totalDettes)}`
+  )
+  autoTable(doc, {
+    startY: 28,
+    head: [['Type', 'Tiers', 'Objet', 'Émission', 'Échéance', 'Montant total', 'Réglé', 'Reste', 'Statut']],
+    body: db.creances_dettes.map((c) => [
+      c.type_ecriture === 'creance' ? 'Créance' : 'Dette',
+      c.tiers,
+      c.objet,
+      c.date_emission,
+      c.date_echeance,
+      fmt(c.montant_total),
+      fmt(c.montant_regle),
+      fmt(Math.max(0, c.montant_total - c.montant_regle)),
+      c.statut,
+    ]),
+  })
+  doc.save(`liste-creances-dettes-${Date.now()}.pdf`)
+}
+
+export function imprimerJournalAuditPDF(db: DAssongDatabase, entries: AuditEntry[] = db.journal_audit) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  enTeteListePDF(doc, 'JOURNAL D’AUDIT IMMUABLE', db, `${entries.length} entrée(s) · Édité le ${new Date().toLocaleDateString('fr-FR')}`)
+  autoTable(doc, {
+    startY: 28,
+    head: [['Date / Heure', 'Acteur', 'Rôle', 'Action', 'Entité', 'Détails']],
+    body: entries.map((a) => [a.created_at.slice(0, 16).replace('T', ' '), a.acteur_nom, a.role, a.action, a.entite, a.details]),
+  })
+  doc.save(`journal-audit-${Date.now()}.pdf`)
 }
 
