@@ -211,6 +211,72 @@ export interface AuditEntry {
   created_at: string
 }
 
+export interface PersonnelMembre {
+  id: string
+  matricule: string
+  nom_complet: string
+  poste: string
+  departement: string
+  type_contrat: 'CDI' | 'CDD' | 'Consultant' | 'Volontaire' | 'Stage'
+  date_embauche: string
+  salaire_brut: number
+  telephone: string
+  statut: 'actif' | 'conge' | 'termine'
+}
+
+export interface ArticleStock {
+  id: string
+  code: string
+  designation: string
+  categorie: 'fournitures' | 'kits_beneficiaires' | 'intrants' | 'medicaments' | 'equipement'
+  unite: string
+  quantite_stock: number
+  seuil_alerte: number
+  cout_unitaire: number
+  magasin: string
+}
+
+export interface CreanceDette {
+  id: string
+  type_ecriture: 'creance' | 'dette'
+  tiers: string
+  objet: string
+  projet_id?: string
+  date_emission: string
+  date_echeance: string
+  montant_total: number
+  montant_regle: number
+  statut: 'en_cours' | 'partiel' | 'regle'
+}
+
+export interface IndicateurSuiviEval {
+  id: string
+  programme_id?: string
+  projet_id?: string
+  code: string
+  intitule: string
+  unite: string
+  valeur_reference: number
+  valeur_cible: number
+  valeur_atteinte: number
+  source_verification: string
+  responsable: string
+}
+
+export interface AppelOffreMarche {
+  id: string
+  reference: string
+  type_procedure: 'appel_offres' | 'demande_cotation' | 'gre_a_gre' | 'bon_commande'
+  objet: string
+  projet_id?: string
+  date_publication: string
+  date_cloture: string
+  budget_estime: number
+  attributaire: string
+  montant_attribue: number
+  statut: 'ouvert' | 'evaluation' | 'attribue' | 'commande_emise' | 'livre' | 'annule'
+}
+
 export interface DAssongDatabase {
   version: number
   organisation: OrganisationConfig
@@ -228,6 +294,11 @@ export interface DAssongDatabase {
   dotations_dons: DotationDon[]
   activites: Activite[]
   beneficiaires: Beneficiaire[]
+  personnel: PersonnelMembre[]
+  stocks: ArticleStock[]
+  creances_dettes: CreanceDette[]
+  indicateurs_se: IndicateurSuiviEval[]
+  marches_commandes: AppelOffreMarche[]
   journal_audit: AuditEntry[]
 }
 

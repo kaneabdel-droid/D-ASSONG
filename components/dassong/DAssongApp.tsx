@@ -22,6 +22,12 @@ import {
   ShieldAlert,
   Menu,
   X,
+  UserCog,
+  Package,
+  Scale,
+  ClipboardList,
+  Target,
+  TrendingUp,
 } from 'lucide-react'
 import type { DAssongDatabase } from '@/lib/types'
 import {
@@ -46,6 +52,9 @@ import { BudgetsAndRequestsView } from './views/BudgetsAndRequestsView'
 import { FinanceSycebnlView } from './views/FinanceSycebnlView'
 import { OperationsAndImpactView } from './views/OperationsAndImpactView'
 import { SettingsAndLicenseView } from './views/SettingsAndLicenseView'
+import { PersonnelAndStocksView } from './views/PersonnelAndStocksView'
+import { ProcurementAndDebtsView } from './views/ProcurementAndDebtsView'
+import { MonitoringAndStatsView } from './views/MonitoringAndStatsView'
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
@@ -55,13 +64,19 @@ const NAV_ITEMS = [
   { id: 'demandes', label: 'Demandes de fonds', icon: FileCheck2 },
   { id: 'tresorerie', label: 'Trésorerie', icon: Wallet },
   { id: 'comptabilite', label: 'Comptabilité', icon: BookOpen },
-  { id: 'sycebnl', label: 'États SYCEBNL', icon: FileSpreadsheet },
+  { id: 'sycebnl', label: 'États Financiers', icon: FileSpreadsheet },
+  { id: 'creances_dettes', label: 'Créances & Dettes', icon: Scale },
   { id: 'investissements', label: 'Investissements', icon: Building2 },
   { id: 'dons', label: 'Dotations & Dons', icon: HeartHandshake },
+  { id: 'stocks', label: 'Stocks & Kits', icon: Package },
+  { id: 'marches', label: 'Commandes & Marchés', icon: ClipboardList },
+  { id: 'personnel', label: 'Personnel (RH)', icon: UserCog },
   { id: 'activites', label: 'Activités & Coaching', icon: CalendarCheck },
   { id: 'beneficiaires', label: 'Bénéficiaires', icon: Users },
   { id: 'partenaires', label: 'Partenaires & Bailleurs', icon: Handshake },
-  { id: 'rapports', label: 'Statistiques & Rapports', icon: BarChart3 },
+  { id: 'suivi_eval', label: 'Suivi-Évaluation (S&E)', icon: Target },
+  { id: 'ratios_stats', label: 'Ratios & Statistiques', icon: TrendingUp },
+  { id: 'rapports', label: 'Rapports PDF', icon: BarChart3 },
   { id: 'parametres', label: 'Paramètres & Licence', icon: Settings },
 ]
 
@@ -317,6 +332,15 @@ export function DAssongApp({ initialDemo = false }: { initialDemo?: boolean }) {
           )}
           {(tab === 'activites' || tab === 'beneficiaires' || tab === 'rapports') && (
             <OperationsAndImpactView mode={tab} db={db} onUpdate={handleUpdate} />
+          )}
+          {(tab === 'personnel' || tab === 'stocks') && (
+            <PersonnelAndStocksView mode={tab} db={db} onUpdate={handleUpdate} />
+          )}
+          {(tab === 'creances_dettes' || tab === 'marches') && (
+            <ProcurementAndDebtsView mode={tab} db={db} onUpdate={handleUpdate} />
+          )}
+          {(tab === 'suivi_eval' || tab === 'ratios_stats') && (
+            <MonitoringAndStatsView mode={tab} db={db} onUpdate={handleUpdate} />
           )}
           {tab === 'parametres' && (
             <SettingsAndLicenseView
