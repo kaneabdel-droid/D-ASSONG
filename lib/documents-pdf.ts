@@ -172,38 +172,82 @@ export function imprimerRecuCotisationPDF(db: DAssongDatabase, cot: Cotisation, 
 
 export function imprimerRapportBeneficiairePDF(db: DAssongDatabase) {
   const doc = new jsPDF()
-  doc.setFontSize(15)
-  doc.text(`RAPPORT BÉNÉFICIAIRES (GENRE & ÂGE) — ${db.organisation.nom}`, 14, 18)
-  doc.setFontSize(10)
-  doc.text(`Total bénéficiaires : ${db.beneficiaires.length} | Édité le ${new Date().toLocaleDateString('fr-FR')}`, 14, 25)
+  doc.setFontSize(14)
+  doc.text(`RAPPORT BÉNÉFICIAIRES PAR PROGRAMME, PROJET, GENRE & ÂGE`, 14, 18)
+  doc.setFontSize(9.5)
+  doc.text(`${db.organisation.nom} | Total bénéficiaires : ${db.beneficiaires.length} | Édité le ${new Date().toLocaleDateString('fr-FR')}`, 14, 24)
 
+  // 1. Synthèse par Programme
+  const parProgramme = db.programmes.map((prog) => {
+    const projetsIds = db.projets.filter((p) => p.programme_id === prog.id).map((p) => p.id)
+    const bens = db.beneficiaires.filter((b) => projetsIds.includes(b.projet_id))
+    return [
+      `${prog.code} — ${prog.nom}`,
+      String(bens.length),
+      String(bens.filter((b) => b.genre === 'F').length),
+      String(bens.filter((b) => b.genre === 'M').length),
+      String(bens.filter((b) => b.genre === 'Mixte').length),
+    ]
+  })
+  autoTable(doc, {
+    startY: 30,
+    head: [['Programme', 'Total Bén.', 'Femmes/F', 'Hommes', 'Mixte']],
+    body: parProgramme.length ? parProgramme : [['Aucun programme', String(db.beneficiaires.length), '-', '-', '-']],
+  })
+
+  // 2. Synthèse par Projet
+  const yProg = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
+  const parProjet = db.projets.map((pr) => {
+    const prog = db.programmes.find((pg) => pg.id === pr.programme_id)
+    const bens = db.beneficiaires.filter((b) => b.projet_id === pr.id)
+    return [
+      `${pr.code} — ${pr.nom}`,
+      prog?.code || '—',
+      String(bens.length),
+      String(bens.filter((b) => b.genre === 'F').length),
+      String(bens.filter((b) => b.genre === 'M').length),
+    ]
+  })
+  autoTable(doc, {
+    startY: yProg,
+    head: [['Projet', 'Programme', 'Total Bén.', 'Femmes/F', 'Hommes']],
+    body: parProjet,
+  })
+
+  // 3. Synthèse par Tranche d'âge dynamique
+  const yProj = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
   const parTranche = new Map<string, number>()
   for (const b of db.beneficiaires) {
     const tr = calculerTrancheAge(b.age, db.tranches_age)
     parTranche.set(tr, (parTranche.get(tr) || 0) + 1)
   }
-
   autoTable(doc, {
-    startY: 32,
+    startY: yProj,
     head: [['Tranche d’âge', 'Effectif']],
     body: Array.from(parTranche.entries()).map(([k, v]) => [k, String(v)]),
   })
 
-  const y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+  // 4. Liste détaillée avec Programme & Projet
+  const yTr = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
   autoTable(doc, {
-    startY: y,
-    head: [['Code', 'Nom / Groupement', 'Genre', 'Âge', 'Tranche', 'Localité', 'Statut']],
-    body: db.beneficiaires.map((b) => [
-      b.code,
-      b.nom_complet,
-      b.genre,
-      b.age != null ? String(b.age) : '—',
-      calculerTrancheAge(b.age, db.tranches_age),
-      b.localite,
-      b.statut,
-    ]),
+    startY: yTr,
+    head: [['Code', 'Nom / Groupement', 'Programme', 'Projet', 'Genre', 'Âge', 'Tranche', 'Localité']],
+    body: db.beneficiaires.map((b) => {
+      const pr = db.projets.find((p) => p.id === b.projet_id)
+      const pg = db.programmes.find((g) => g.id === pr?.programme_id)
+      return [
+        b.code,
+        b.nom_complet,
+        pg?.code || '—',
+        pr?.code || '—',
+        b.genre,
+        b.age != null ? String(b.age) : '—',
+        calculerTrancheAge(b.age, db.tranches_age),
+        b.localite,
+      ]
+    }),
   })
-  doc.save(`rapport-beneficiaires-${Date.now()}.pdf`)
+  doc.save(`rapport-beneficiaires-projets-programmes-${Date.now()}.pdf`)
 }
 
 export function imprimerRapportBailleurPDF(db: DAssongDatabase) {

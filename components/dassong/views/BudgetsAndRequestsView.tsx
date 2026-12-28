@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, CheckCircle2, XCircle, Banknote, Trash2, Printer } from 'lucide-react'
+import { Plus, CheckCircle2, XCircle, Banknote, Trash2, Printer, Pencil } from 'lucide-react'
 import type { DAssongDatabase, DemandeFonds, LigneBudgetaire } from '@/lib/types'
 import { formatMontantEspace } from '@/lib/format'
 import { imprimerBudgetProjetPDF } from '@/lib/documents-pdf'
@@ -17,12 +17,14 @@ export function BudgetsAndRequestsView({
 }) {
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
 
+  const [editLigneId, setEditLigneId] = useState<string | null>(null)
   const [projetId, setProjetId] = useState(db.projets[0]?.id || '')
   const [codeLigne, setCodeLigne] = useState('')
   const [rubrique, setRubrique] = useState('')
   const [categorie, setCategorie] = useState<LigneBudgetaire['categorie']>('activites')
   const [montantPrevu, setMontantPrevu] = useState('')
 
+  const [editDfId, setEditDfId] = useState<string | null>(null)
   const [dfProjet, setDfProjet] = useState(db.projets[0]?.id || '')
   const [dfLigne, setDfLigne] = useState(db.lignes_budgetaires[0]?.id || '')
   const [dfObjet, setDfObjet] = useState('')
@@ -31,42 +33,92 @@ export function BudgetsAndRequestsView({
   const [dfBenef, setDfBenef] = useState('')
   const [dfUrgence, setDfUrgence] = useState<DemandeFonds['urgence']>('normale')
 
-  const addLigne = (e: React.FormEvent) => {
+  const saveLigne = (e: React.FormEvent) => {
     e.preventDefault()
     if (!rubrique.trim()) return
-    const item: LigneBudgetaire = {
-      id: `lb-${Date.now()}`,
-      projet_id: projetId,
-      exercice: db.organisation.exercice_courant,
-      code_ligne: codeLigne.trim() || `L-${db.lignes_budgetaires.length + 1}`,
-      rubrique: rubrique.trim(),
-      categorie,
-      montant_prevu: Number(montantPrevu || 0),
-      montant_engage: 0,
-      montant_decaisse: 0,
+    if (editLigneId) {
+      onUpdate(
+        {
+          ...db,
+          lignes_budgetaires: db.lignes_budgetaires.map((l) =>
+            l.id === editLigneId
+              ? {
+                  ...l,
+                  projet_id: projetId,
+                  code_ligne: codeLigne.trim() || l.code_ligne,
+                  rubrique: rubrique.trim(),
+                  categorie,
+                  montant_prevu: Number(montantPrevu || 0),
+                }
+              : l
+          ),
+        },
+        'MODIFICATION',
+        'ligne_budgetaire',
+        rubrique.trim()
+      )
+      setEditLigneId(null)
+    } else {
+      const item: LigneBudgetaire = {
+        id: `lb-${Date.now()}`,
+        projet_id: projetId,
+        exercice: db.organisation.exercice_courant,
+        code_ligne: codeLigne.trim() || `L-${db.lignes_budgetaires.length + 1}`,
+        rubrique: rubrique.trim(),
+        categorie,
+        montant_prevu: Number(montantPrevu || 0),
+        montant_engage: 0,
+        montant_decaisse: 0,
+      }
+      onUpdate({ ...db, lignes_budgetaires: [item, ...db.lignes_budgetaires] }, 'CREATION', 'ligne_budgetaire', item.rubrique)
     }
-    onUpdate({ ...db, lignes_budgetaires: [item, ...db.lignes_budgetaires] }, 'CREATION', 'ligne_budgetaire', item.rubrique)
     setCodeLigne(''); setRubrique(''); setMontantPrevu('')
   }
 
-  const addDemande = (e: React.FormEvent) => {
+  const saveDemande = (e: React.FormEvent) => {
     e.preventDefault()
     if (!dfObjet.trim()) return
-    const item: DemandeFonds = {
-      id: `df-${Date.now()}`,
-      projet_id: dfProjet,
-      ligne_budgetaire_id: dfLigne,
-      reference: `DF-${db.organisation.exercice_courant}-${String(db.demandes_fonds.length + 1).padStart(3, '0')}`,
-      objet: dfObjet.trim(),
-      montant_demande: Number(dfMontant || 0),
-      demandeur: dfDemandeur.trim() || 'Chef de projet',
-      beneficiaire_paiement: dfBenef.trim() || 'Prestataire',
-      date_demande: new Date().toISOString().slice(0, 10),
-      urgence: dfUrgence,
-      statut: 'soumise',
+    if (editDfId) {
+      onUpdate(
+        {
+          ...db,
+          demandes_fonds: db.demandes_fonds.map((d) =>
+            d.id === editDfId
+              ? {
+                  ...d,
+                  projet_id: dfProjet,
+                  ligne_budgetaire_id: dfLigne,
+                  objet: dfObjet.trim(),
+                  montant_demande: Number(dfMontant || 0),
+                  demandeur: dfDemandeur.trim() || d.demandeur,
+                  beneficiaire_paiement: dfBenef.trim() || d.beneficiaire_paiement,
+                  urgence: dfUrgence,
+                }
+              : d
+          ),
+        },
+        'MODIFICATION',
+        'demande_fonds',
+        dfObjet.trim()
+      )
+      setEditDfId(null)
+    } else {
+      const item: DemandeFonds = {
+        id: `df-${Date.now()}`,
+        projet_id: dfProjet,
+        ligne_budgetaire_id: dfLigne,
+        reference: `DF-${db.organisation.exercice_courant}-${String(db.demandes_fonds.length + 1).padStart(3, '0')}`,
+        objet: dfObjet.trim(),
+        montant_demande: Number(dfMontant || 0),
+        demandeur: dfDemandeur.trim() || 'Chef de projet',
+        beneficiaire_paiement: dfBenef.trim() || 'Prestataire',
+        date_demande: new Date().toISOString().slice(0, 10),
+        urgence: dfUrgence,
+        statut: 'soumise',
+      }
+      onUpdate({ ...db, demandes_fonds: [item, ...db.demandes_fonds] }, 'SOUMISSION', 'demande_fonds', `${item.reference} (${fmt(item.montant_demande)})`)
     }
-    onUpdate({ ...db, demandes_fonds: [item, ...db.demandes_fonds] }, 'SOUMISSION', 'demande_fonds', `${item.reference} (${fmt(item.montant_demande)})`)
-    setDfObjet(''); setDfMontant(''); setDfBenef('')
+    setDfObjet(''); setDfMontant(''); setDfBenef(''); setDfDemandeur('')
   }
 
   const advanceDemande = (df: DemandeFonds, nextStatut: DemandeFonds['statut']) => {
@@ -75,7 +127,6 @@ export function BudgetsAndRequestsView({
     )
     let nextDb: DAssongDatabase = { ...db, demandes_fonds: updatedDemandes }
 
-    // Si décaissement effectif : imputer la ligne budgétaire + débiter le premier compte trésorerie + mouvement + écriture SYCEBNL
     if (nextStatut === 'decaissee') {
       nextDb.lignes_budgetaires = nextDb.lignes_budgetaires.map((l) =>
         l.id === df.ligne_budgetaire_id
@@ -143,8 +194,8 @@ export function BudgetsAndRequestsView({
           </div>
         </div>
 
-        <form onSubmit={addLigne} className="rounded-xl border border-surface-border bg-surface p-4">
-          <h2 className="mb-3 font-semibold">Ajouter une ligne budgétaire</h2>
+        <form onSubmit={saveLigne} className="rounded-xl border border-surface-border bg-surface p-4">
+          <h2 className="mb-3 font-semibold">{editLigneId ? 'Modifier la ligne budgétaire' : 'Ajouter une ligne budgétaire'}</h2>
           <div className="grid gap-3 sm:grid-cols-5">
             <select value={projetId} onChange={(e) => setProjetId(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
               {db.projets.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom}</option>)}
@@ -158,10 +209,17 @@ export function BudgetsAndRequestsView({
               <option value="fonctionnement">Fonctionnement</option>
               <option value="suivi_evaluation">Suivi & Évaluation</option>
             </select>
-            <input type="number" value={montantPrevu} onChange={(e) => setMontantPrevu(e.target.value)} placeholder="Montant prévu (FCFA)" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-              <Plus className="h-4 w-4" /> Ajouter la ligne
-            </button>
+            <input type="number" value={montantPrevu} onChange={(e) => setMontantPrevu(e.target.value)} placeholder="Montant prévu" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <div className="flex gap-2">
+              <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+                <Plus className="h-4 w-4" /> {editLigneId ? 'Mettre à jour' : 'Ajouter'}
+              </button>
+              {editLigneId && (
+                <button type="button" onClick={() => { setEditLigneId(null); setCodeLigne(''); setRubrique(''); setMontantPrevu('') }} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+                  Annuler
+                </button>
+              )}
+            </div>
           </div>
         </form>
 
@@ -176,7 +234,7 @@ export function BudgetsAndRequestsView({
                 <th className="px-4 py-3 text-right">Décaissé</th>
                 <th className="px-4 py-3 text-right">Disponible</th>
                 <th className="px-4 py-3 text-right">Taux</th>
-                <th className="px-4 py-3 text-right">Action</th>
+                <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border">
@@ -194,12 +252,23 @@ export function BudgetsAndRequestsView({
                     <td className={`px-4 py-3 text-right font-semibold ${dispo < 0 ? 'text-danger' : 'text-success'}`}>{fmt(dispo)}</td>
                     <td className="px-4 py-3 text-right">{taux}%</td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => onUpdate({ ...db, lignes_budgetaires: db.lignes_budgetaires.filter((x) => x.id !== l.id) }, 'SUPPRESSION', 'ligne_budgetaire', l.code_ligne)}
-                        className="text-danger hover:opacity-75"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setEditLigneId(l.id); setProjetId(l.projet_id); setCodeLigne(l.code_ligne);
+                            setRubrique(l.rubrique); setCategorie(l.categorie); setMontantPrevu(String(l.montant_prevu))
+                          }}
+                          className="text-primary"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => onUpdate({ ...db, lignes_budgetaires: db.lignes_budgetaires.filter((x) => x.id !== l.id) }, 'SUPPRESSION', 'ligne_budgetaire', l.code_ligne)}
+                          className="text-danger"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )
@@ -214,8 +283,8 @@ export function BudgetsAndRequestsView({
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Demandes de Fonds & Circuit de Validation</h1>
-      <form onSubmit={addDemande} className="rounded-xl border border-surface-border bg-surface p-4">
-        <h2 className="mb-3 font-semibold">Nouvelle Demande de Fonds</h2>
+      <form onSubmit={saveDemande} className="rounded-xl border border-surface-border bg-surface p-4">
+        <h2 className="mb-3 font-semibold">{editDfId ? 'Modifier la Demande de Fonds' : 'Nouvelle Demande de Fonds'}</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <select value={dfProjet} onChange={(e) => setDfProjet(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
             {db.projets.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom}</option>)}
@@ -229,12 +298,19 @@ export function BudgetsAndRequestsView({
             <option value="critique">Urgence : Critique</option>
           </select>
           <input value={dfObjet} onChange={(e) => setDfObjet(e.target.value)} placeholder="Objet de la demande *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
-          <input type="number" value={dfMontant} onChange={(e) => setDfMontant(e.target.value)} placeholder="Montant demandé (FCFA) *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          <input type="number" value={dfMontant} onChange={(e) => setDfMontant(e.target.value)} placeholder="Montant demandé *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input value={dfDemandeur} onChange={(e) => setDfDemandeur(e.target.value)} placeholder="Demandeur" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input value={dfBenef} onChange={(e) => setDfBenef(e.target.value)} placeholder="Bénéficiaire du paiement" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-          <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-            <Plus className="h-4 w-4" /> Soumettre la demande
-          </button>
+          <div className="flex gap-2">
+            <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+              <Plus className="h-4 w-4" /> {editDfId ? 'Mettre à jour' : 'Soumettre'}
+            </button>
+            {editDfId && (
+              <button type="button" onClick={() => { setEditDfId(null); setDfObjet(''); setDfMontant(''); setDfBenef(''); setDfDemandeur('') }} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+                Annuler
+              </button>
+            )}
+          </div>
         </div>
       </form>
 
@@ -252,6 +328,19 @@ export function BudgetsAndRequestsView({
             </div>
             <div className="flex items-center gap-3">
               <span className="text-lg font-bold">{fmt(df.montant_demande)}</span>
+              {df.statut !== 'decaissee' && (
+                <button
+                  onClick={() => {
+                    setEditDfId(df.id); setDfProjet(df.projet_id); setDfLigne(df.ligne_budgetaire_id);
+                    setDfObjet(df.objet); setDfMontant(String(df.montant_demande)); setDfDemandeur(df.demandeur);
+                    setDfBenef(df.beneficiaire_paiement); setDfUrgence(df.urgence)
+                  }}
+                  title="Modifier"
+                  className="text-primary"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+              )}
               {df.statut === 'soumise' && (
                 <button onClick={() => advanceDemande(df, 'approuvee_finance')} className="inline-flex items-center gap-1 rounded-lg bg-info px-3 py-1.5 text-xs font-medium text-white hover:opacity-90">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Approuver
@@ -274,4 +363,3 @@ export function BudgetsAndRequestsView({
     </div>
   )
 }
-

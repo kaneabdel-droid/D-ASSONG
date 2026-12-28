@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Download, Plus, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { DAssongDatabase, Donateur, DotationDon, EcritureComptable, Investissement, MouvementTresorerie } from '@/lib/types'
 import { calculerSycebnlNormal, calculerSycebnlSmt, exporterLiasseSycebnlPDF, type RegimeSycebnl } from '@/lib/sycebnl'
 import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
@@ -23,6 +23,7 @@ export function FinanceSycebnlView({
   const [pageLiasse, setPageLiasse] = useState<'all' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5'>('all')
 
   // Trésorerie form
+  const [editMvId, setEditMvId] = useState<string | null>(null)
   const [mvCompte, setMvCompte] = useState(db.comptes_tresorerie[0]?.id || '')
   const [mvType, setMvType] = useState<'encaissement' | 'decaissement'>('encaissement')
   const [mvCat, setMvCat] = useState('Subvention / Don')
@@ -39,6 +40,7 @@ export function FinanceSycebnlView({
   const [ecCredit, setEcCredit] = useState('')
 
   // Investissements form
+  const [editInvId, setEditInvId] = useState<string | null>(null)
   const [invCode, setInvCode] = useState('')
   const [invDes, setInvDes] = useState('')
   const [invCat, setInvCat] = useState<Investissement['categorie']>('equipement_projet')
@@ -46,6 +48,7 @@ export function FinanceSycebnlView({
   const [invDuree, setInvDuree] = useState('5')
 
   // Dons & Dotations form
+  const [editDonId, setEditDonId] = useState<string | null>(null)
   const [donType, setDonType] = useState<DotationDon['type_apport']>('don_numeraire')
   const [donateur, setDonateur] = useState('')
   const [donVal, setDonVal] = useState('')
@@ -81,6 +84,30 @@ export function FinanceSycebnlView({
     e.preventDefault()
     const montant = Number(mvMontant || 0)
     if (!mvLibelle.trim() || montant <= 0) return
+    if (editMvId) {
+      const old = db.mouvements_tresorerie.find((m) => m.id === editMvId)
+      if (old) {
+        const oldDelta = old.type_mouvement === 'encaissement' ? -old.montant : old.montant
+        const newDelta = mvType === 'encaissement' ? montant : -montant
+        const nextComptes = db.comptes_tresorerie.map((c) => {
+          const adj = (c.id === old.compte_id ? oldDelta : 0) + (c.id === mvCompte ? newDelta : 0)
+          return adj !== 0 ? { ...c, solde_actuel: c.solde_actuel + adj } : c
+        })
+        const nextMvs = db.mouvements_tresorerie.map((m) =>
+          m.id === editMvId
+            ? { ...m, compte_id: mvCompte, type_mouvement: mvType, categorie: mvCat, libelle: mvLibelle.trim(), mode_paiement: mvMode, montant }
+            : m
+        )
+        onUpdate(
+          { ...db, comptes_tresorerie: nextComptes, mouvements_tresorerie: nextMvs },
+          'MODIFICATION',
+          'mouvement_tresorerie',
+          `${mvLibelle.trim()} (${fmt(montant)})`
+        )
+      }
+      setEditMvId(null); setMvLibelle(''); setMvMontant('')
+      return
+    }
     const item: MouvementTresorerie = {
       id: `mv-${Date.now()}`,
       compte_id: mvCompte,
@@ -129,6 +156,23 @@ export function FinanceSycebnlView({
   const addInvestissement = (e: React.FormEvent) => {
     e.preventDefault()
     if (!invDes.trim()) return
+    if (editInvId) {
+      const next = db.investissements.map((i) =>
+        i.id === editInvId
+          ? {
+              ...i,
+              code_immo: invCode.trim() || i.code_immo,
+              designation: invDes.trim(),
+              categorie: invCat,
+              valeur_origine: Number(invVal || 0),
+              duree_amortissement_ans: Number(invDuree || 5),
+            }
+          : i
+      )
+      onUpdate({ ...db, investissements: next }, 'MODIFICATION', 'investissement', invDes.trim())
+      setEditInvId(null); setInvCode(''); setInvDes(''); setInvVal('')
+      return
+    }
     const item: Investissement = {
       id: `inv-${Date.now()}`,
       projet_id: db.projets[0]?.id || '',
@@ -150,6 +194,22 @@ export function FinanceSycebnlView({
   const addDon = (e: React.FormEvent) => {
     e.preventDefault()
     if (!donateur.trim()) return
+    if (editDonId) {
+      const next = db.dotations_dons.map((d) =>
+        d.id === editDonId
+          ? {
+              ...d,
+              type_apport: donType,
+              donateur: donateur.trim(),
+              valeur_estimee: Number(donVal || 0),
+              description: donDesc.trim(),
+            }
+          : d
+      )
+      onUpdate({ ...db, dotations_dons: next }, 'MODIFICATION', 'dotation_don', `${donateur.trim()} (${fmt(Number(donVal || 0))})`)
+      setEditDonId(null); setDonateur(''); setDonVal(''); setDonDesc('')
+      return
+    }
     const item: DotationDon = {
       id: `don-${Date.now()}`,
       projet_id: db.projets[0]?.id || '',
@@ -213,9 +273,20 @@ export function FinanceSycebnlView({
               <option value="orange_money">Orange Money</option>
             </select>
             <input type="number" value={mvMontant} onChange={(e) => setMvMontant(e.target.value)} placeholder="Montant (FCFA) *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-              <Plus className="h-4 w-4" /> Enregistrer
-            </button>
+            <div className="flex gap-2">
+              <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+                <Plus className="h-4 w-4" /> {editMvId ? 'Modifier' : 'Enregistrer'}
+              </button>
+              {editMvId && (
+                <button
+                  type="button"
+                  onClick={() => { setEditMvId(null); setMvLibelle(''); setMvMontant('') }}
+                  className="rounded-lg border border-surface-border px-3 py-2 text-sm hover:bg-sidebar"
+                >
+                  Annuler
+                </button>
+              )}
+            </div>
           </div>
         </form>
 
@@ -229,6 +300,7 @@ export function FinanceSycebnlView({
                 <th className="px-4 py-3">Libellé</th>
                 <th className="px-4 py-3">Mode</th>
                 <th className="px-4 py-3 text-right">Montant</th>
+                <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border">
@@ -245,6 +317,24 @@ export function FinanceSycebnlView({
                   <td className="px-4 py-3">{m.mode_paiement}</td>
                   <td className={`px-4 py-3 text-right font-semibold ${m.type_mouvement === 'encaissement' ? 'text-success' : 'text-danger'}`}>
                     {m.type_mouvement === 'encaissement' ? '+' : '-'}{fmt(m.montant)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditMvId(m.id)
+                        setMvCompte(m.compte_id)
+                        setMvType(m.type_mouvement)
+                        setMvCat(m.categorie)
+                        setMvMode(m.mode_paiement)
+                        setMvLibelle(m.libelle)
+                        setMvMontant(String(m.montant))
+                      }}
+                      title="Modifier"
+                      className="text-primary hover:opacity-80"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -590,9 +680,20 @@ export function FinanceSycebnlView({
             </select>
             <input type="number" value={invVal} onChange={(e) => setInvVal(e.target.value)} placeholder="Valeur d’origine" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input type="number" value={invDuree} onChange={(e) => setInvDuree(e.target.value)} placeholder="Durée amort. (ans)" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-              <Plus className="h-4 w-4" /> Enregistrer
-            </button>
+            <div className="flex gap-2">
+              <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+                <Plus className="h-4 w-4" /> {editInvId ? 'Modifier' : 'Enregistrer'}
+              </button>
+              {editInvId && (
+                <button
+                  type="button"
+                  onClick={() => { setEditInvId(null); setInvCode(''); setInvDes(''); setInvVal('') }}
+                  className="rounded-lg border border-surface-border px-3 py-2 text-sm hover:bg-sidebar"
+                >
+                  Annuler
+                </button>
+              )}
+            </div>
           </div>
         </form>
 
@@ -619,9 +720,26 @@ export function FinanceSycebnlView({
                   <td className="px-4 py-3 text-right">{fmt(i.amortissement_cumule)}</td>
                   <td className="px-4 py-3 text-right font-bold">{fmt(Math.max(0, i.valeur_origine - i.amortissement_cumule))}</td>
                   <td className="px-4 py-3 text-right">
-                    <button onClick={() => onUpdate({ ...db, investissements: db.investissements.filter((x) => x.id !== i.id) }, 'SUPPRESSION', 'investissement', i.code_immo)} className="text-danger">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditInvId(i.id)
+                          setInvCode(i.code_immo)
+                          setInvDes(i.designation)
+                          setInvCat(i.categorie)
+                          setInvVal(String(i.valeur_origine))
+                          setInvDuree(String(i.duree_amortissement_ans))
+                        }}
+                        title="Modifier"
+                        className="text-primary hover:opacity-80"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => onUpdate({ ...db, investissements: db.investissements.filter((x) => x.id !== i.id) }, 'SUPPRESSION', 'investissement', i.code_immo)} className="text-danger">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -716,9 +834,20 @@ export function FinanceSycebnlView({
           <input value={donateur} onChange={(e) => setDonateur(e.target.value)} placeholder="Donateur / Mécène *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input type="number" value={donVal} onChange={(e) => setDonVal(e.target.value)} placeholder="Valeur estimée (FCFA) *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input value={donDesc} onChange={(e) => setDonDesc(e.target.value)} placeholder="Description / Affectation" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-          <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-            <Plus className="h-4 w-4" /> Enregistrer
-          </button>
+          <div className="flex gap-2">
+            <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+              <Plus className="h-4 w-4" /> {editDonId ? 'Modifier' : 'Enregistrer'}
+            </button>
+            {editDonId && (
+              <button
+                type="button"
+                onClick={() => { setEditDonId(null); setDonateur(''); setDonVal(''); setDonDesc('') }}
+                className="rounded-lg border border-surface-border px-3 py-2 text-sm hover:bg-sidebar"
+              >
+                Annuler
+              </button>
+            )}
+          </div>
         </div>
       </form>
 
@@ -743,9 +872,25 @@ export function FinanceSycebnlView({
                 <td className="px-4 py-3">{d.description}</td>
                 <td className="px-4 py-3 text-right font-bold text-success">{fmt(d.valeur_estimee)}</td>
                 <td className="px-4 py-3 text-right">
-                  <button onClick={() => onUpdate({ ...db, dotations_dons: db.dotations_dons.filter((x) => x.id !== d.id) }, 'SUPPRESSION', 'dotation_don', d.recu_fiscal_numero)} className="text-danger">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditDonId(d.id)
+                        setDonType(d.type_apport)
+                        setDonateur(d.donateur)
+                        setDonVal(String(d.valeur_estimee))
+                        setDonDesc(d.description)
+                      }}
+                      title="Modifier"
+                      className="text-primary hover:opacity-80"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => onUpdate({ ...db, dotations_dons: db.dotations_dons.filter((x) => x.id !== d.id) }, 'SUPPRESSION', 'dotation_don', d.recu_fiscal_numero)} className="text-danger">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
