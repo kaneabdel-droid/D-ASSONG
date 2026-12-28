@@ -29,6 +29,7 @@ import {
   Target,
   TrendingUp,
   BookMarked,
+  UserCheck,
 } from 'lucide-react'
 import type { DAssongDatabase } from '@/lib/types'
 import {
@@ -56,6 +57,7 @@ import { SettingsAndLicenseView } from './views/SettingsAndLicenseView'
 import { PersonnelAndStocksView } from './views/PersonnelAndStocksView'
 import { ProcurementAndDebtsView } from './views/ProcurementAndDebtsView'
 import { MonitoringAndStatsView } from './views/MonitoringAndStatsView'
+import { AdherentsCotisationsView } from './views/AdherentsCotisationsView'
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
@@ -70,6 +72,7 @@ const NAV_ITEMS = [
   { id: 'investissements', label: 'Investissements', icon: Building2 },
   { id: 'dons', label: 'Dotations & Dons', icon: HeartHandshake },
   { id: 'donateurs', label: 'Registre Donateurs', icon: BookMarked },
+  { id: 'adherents', label: 'Adhérents & Cotisations', icon: UserCheck },
   { id: 'stocks', label: 'Stocks & Kits', icon: Package },
   { id: 'marches', label: 'Commandes & Marchés', icon: ClipboardList },
   { id: 'personnel', label: 'Personnel (RH)', icon: UserCog },
@@ -343,6 +346,9 @@ export function DAssongApp({ initialDemo = false }: { initialDemo?: boolean }) {
           )}
           {(tab === 'suivi_eval' || tab === 'ratios_stats') && (
             <MonitoringAndStatsView mode={tab} db={db} onUpdate={handleUpdate} />
+          )}
+          {tab === 'adherents' && (
+            <AdherentsCotisationsView db={db} onUpdate={handleUpdate} />
           )}
           {tab === 'parametres' && (
             <SettingsAndLicenseView

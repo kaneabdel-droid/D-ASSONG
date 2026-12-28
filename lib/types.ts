@@ -194,11 +194,79 @@ export interface Beneficiaire {
   nom_complet: string
   type_beneficiaire: 'individu' | 'menage' | 'groupement' | 'cooperative' | 'ecole' | 'centre_sante'
   genre: 'F' | 'M' | 'Mixte'
+  age?: number
   telephone: string
   localite: string
   vulnerabilite: string
   date_inscription: string
   statut: 'actif' | 'sorti' | 'suspendu'
+}
+
+export interface TrancheAge {
+  id: string
+  label: string
+  min: number
+  max: number | null
+}
+
+export interface Adherent {
+  id: string
+  numero_membre: string
+  nom_complet: string
+  genre: 'F' | 'M'
+  age?: number
+  telephone: string
+  email: string
+  qualite: 'fondateur' | 'actif' | 'bienfaiteur' | 'honoraire'
+  date_adhesion: string
+  statut: 'actif' | 'suspendu' | 'demissionnaire'
+}
+
+export interface Cotisation {
+  id: string
+  adherent_id: string
+  annee: number
+  periode: string
+  montant_du: number
+  montant_paye: number
+  date_paiement: string
+  mode_paiement: 'especes' | 'wave' | 'orange_money' | 'virement'
+  recu_numero: string
+  statut: 'a_jour' | 'partiel' | 'en_retard'
+}
+
+export interface PointageRH {
+  id: string
+  personnel_id: string
+  projet_id?: string
+  date_pointage: string
+  heures_travaillees: number
+  tache: string
+  statut: 'present' | 'mission' | 'absent' | 'conge'
+}
+
+export interface CongeRH {
+  id: string
+  personnel_id: string
+  type_conge: 'annuel' | 'maladie' | 'maternite' | 'mission' | 'sans_solde'
+  date_debut: string
+  date_fin: string
+  jours: number
+  statut: 'demande' | 'approuve' | 'refuse'
+}
+
+export interface BulletinPaie {
+  id: string
+  personnel_id: string
+  periode: string // YYYY-MM
+  referentiel: 'OHADA' | 'MA' | 'MR' | 'NG' | 'GH'
+  salaire_brut: number
+  primes: number
+  cotisation_salariale: number
+  impot_revenu: number
+  cotisation_patronale: number
+  net_a_payer: number
+  date_edition: string
 }
 
 export interface AuditEntry {
@@ -312,6 +380,12 @@ export interface DAssongDatabase {
   indicateurs_se: IndicateurSuiviEval[]
   marches_commandes: AppelOffreMarche[]
   donateurs: Donateur[]
+  tranches_age: TrancheAge[]
+  adherents: Adherent[]
+  cotisations: Cotisation[]
+  pointages_rh: PointageRH[]
+  conges_rh: CongeRH[]
+  bulletins_paie: BulletinPaie[]
   journal_audit: AuditEntry[]
 }
 

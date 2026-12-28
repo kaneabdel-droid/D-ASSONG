@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, CheckCircle2, XCircle, Banknote, Trash2 } from 'lucide-react'
+import { Plus, CheckCircle2, XCircle, Banknote, Trash2, Printer } from 'lucide-react'
 import type { DAssongDatabase, DemandeFonds, LigneBudgetaire } from '@/lib/types'
 import { formatMontantEspace } from '@/lib/format'
+import { imprimerBudgetProjetPDF } from '@/lib/documents-pdf'
 
 export function BudgetsAndRequestsView({
   mode,
@@ -132,8 +133,13 @@ export function BudgetsAndRequestsView({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">Budgets & Suivi d’Exécution</h1>
-          <div className="rounded-lg border border-surface-border bg-surface px-4 py-2 text-sm">
-            Prévu : <span className="font-bold">{fmt(totalPrevu)}</span> · Décaissé : <span className="font-bold text-primary">{fmt(totalDecaisse)}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="rounded-lg border border-surface-border bg-surface px-4 py-2 text-sm">
+              Prévu : <span className="font-bold">{fmt(totalPrevu)}</span> · Décaissé : <span className="font-bold text-primary">{fmt(totalDecaisse)}</span>
+            </div>
+            <button onClick={() => imprimerBudgetProjetPDF(db)} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+              <Printer className="h-4 w-4" /> Imprimer Budget (PDF)
+            </button>
           </div>
         </div>
 

@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, CheckCircle2, Trash2 } from 'lucide-react'
+import { Plus, CheckCircle2, Trash2, Printer } from 'lucide-react'
 import type { AppelOffreMarche, CreanceDette, DAssongDatabase } from '@/lib/types'
 import { formatMontantEspace } from '@/lib/format'
+import { imprimerBonCommandeOuMarchePDF } from '@/lib/documents-pdf'
 
 export function ProcurementAndDebtsView({
   mode,
@@ -226,9 +227,14 @@ export function ProcurementAndDebtsView({
                   </select>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <button onClick={() => onUpdate({ ...db, marches_commandes: db.marches_commandes.filter((x) => x.id !== m.id) }, 'SUPPRESSION', 'marche_commande', m.reference)} className="text-danger">
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="inline-flex items-center gap-2">
+                    <button onClick={() => imprimerBonCommandeOuMarchePDF(db, m)} title="Imprimer PDF" className="text-primary hover:opacity-75">
+                      <Printer className="h-4 w-4" />
+                    </button>
+                    <button onClick={() => onUpdate({ ...db, marches_commandes: db.marches_commandes.filter((x) => x.id !== m.id) }, 'SUPPRESSION', 'marche_commande', m.reference)} className="text-danger">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
