@@ -44,5 +44,15 @@ if (Test-Path $winBuilder) {
     -HomePath "/app"
 }
 
-Write-Host "Terminé ! Les installeurs sont dans $distDir"
+$pubDownloads = Join-Path $projDir "public\downloads"
+New-Item -ItemType Directory -Path $pubDownloads -Force | Out-Null
+Copy-Item -Force $zipCross (Join-Path $pubDownloads "D-ASSONG-MultiOS-Installer.zip")
+$setupExe = Join-Path $distDir "D-ASSONG-Setup.exe"
+if (Test-Path $setupExe) {
+  Copy-Item -Force $setupExe (Join-Path $pubDownloads "D-ASSONG-Setup.exe")
+}
+
+if (Test-Path $bundleDir) { Remove-Item -Recurse -Force $bundleDir }
+
+Write-Host "Terminé ! Les installeurs sont dans $distDir et $pubDownloads"
 
