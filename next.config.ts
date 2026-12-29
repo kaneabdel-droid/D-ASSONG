@@ -18,6 +18,16 @@ const isStandalone = process.env.DEMBA_LOCAL_MODE === '1';
 
 const nextConfig: NextConfig = {
   ...(isStandalone ? { output: 'standalone' as const } : {}),
+  outputFileTracingExcludes: {
+    '*': [
+      'node_modules/@next/swc-*/**',
+      'node_modules/typescript/**',
+      'node_modules/lightningcss*/**',
+      'node_modules/@tailwindcss/**',
+      'node_modules/@img/**',
+      '**/*.map',
+    ],
+  },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   async headers() {

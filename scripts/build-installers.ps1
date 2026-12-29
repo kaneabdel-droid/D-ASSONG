@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $projDir = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $rootDemba = (Resolve-Path (Join-Path $projDir "..")).Path
@@ -17,6 +17,13 @@ try {
 }
 
 Write-Host "2) Préparation du bundle multiplateforme (Windows / macOS / Linux)..."
+$standaloneModules = Join-Path $projDir ".next\standalone\node_modules"
+foreach ($dirName in @("@next\swc-win32-x64-msvc", "typescript", "lightningcss", "lightningcss-win32-x64-msvc", "@tailwindcss", "@img")) {
+  $p = Join-Path $standaloneModules $dirName
+  if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+}
+Get-ChildItem (Join-Path $projDir ".next\standalone") -Recurse -Filter "*.map" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+
 $bundleDir = Join-Path $projDir "installer\app-bundle"
 if (Test-Path $bundleDir) { Remove-Item -Recurse -Force $bundleDir }
 New-Item -ItemType Directory -Path $bundleDir -Force | Out-Null

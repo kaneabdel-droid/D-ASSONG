@@ -2,7 +2,6 @@ node_modules
 .next
 out
 dist-installers
-public/downloads
 installer/app-bundle
 .env
 .env.local
