@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
 $projDir = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $rootDemba = (Resolve-Path (Join-Path $projDir "..")).Path
@@ -17,20 +17,13 @@ try {
 }
 
 Write-Host "2) Préparation du bundle multiplateforme (Windows / macOS / Linux)..."
-$standaloneModules = Join-Path $projDir ".next\standalone\node_modules"
-foreach ($dirName in @("@next\swc-win32-x64-msvc", "typescript", "lightningcss", "lightningcss-win32-x64-msvc", "@tailwindcss", "@img")) {
-  $p = Join-Path $standaloneModules $dirName
-  if (Test-Path $p) { Remove-Item -Recurse -Force $p }
-}
-Get-ChildItem (Join-Path $projDir ".next\standalone") -Recurse -Filter "*.map" -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-
 $bundleDir = Join-Path $projDir "installer\app-bundle"
 if (Test-Path $bundleDir) { Remove-Item -Recurse -Force $bundleDir }
 New-Item -ItemType Directory -Path $bundleDir -Force | Out-Null
 
-robocopy (Join-Path $projDir ".next\standalone") $bundleDir /E /NFL /NDL /NJH /NJS /NC /NS /XD ".git" /XF ".env*" | Out-Null
+robocopy (Join-Path $projDir ".next\standalone") $bundleDir /E /NFL /NDL /NJH /NJS /NC /NS /XD ".git" "public\downloads" "swc-win32-x64-msvc" "typescript" "lightningcss" "lightningcss-win32-x64-msvc" "@tailwindcss" "@img" "sharp" "sharp-win32-x64" "sharp-wasm32" "@types" "jiti" "tailwindcss" "caniuse-lite" "@swc" "next-devtools" "webpack" "lucide-react" "jspdf" "html2canvas" "canvg" "dompurify" "core-js" /XF ".env*" "*.map" "*.d.ts" "*.runtime.dev.js" | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $bundleDir ".next\static") -Force | Out-Null
-robocopy (Join-Path $projDir ".next\static") (Join-Path $bundleDir ".next\static") /E /NFL /NDL /NJH /NJS /NC /NS | Out-Null
+robocopy (Join-Path $projDir ".next\static") (Join-Path $bundleDir ".next\static") /E /NFL /NDL /NJH /NJS /NC /NS /XF "*.map" | Out-Null
 
 $zipCross = Join-Path $distDir "D-ASSONG-MultiOS-Installer.zip"
 if (Test-Path $zipCross) { Remove-Item -Force $zipCross }
