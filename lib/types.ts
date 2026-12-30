@@ -185,6 +185,9 @@ export interface Activite {
   nb_participants_reels: number
   statut: 'planifiee' | 'en_cours' | 'realisee' | 'annulee'
   compte_rendu: string
+  liste_participants_nom?: string
+  liste_participants_type?: 'pdf' | 'png'
+  liste_participants_data?: string
 }
 
 export interface Beneficiaire {

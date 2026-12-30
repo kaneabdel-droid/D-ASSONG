@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
+import { Download, Paperclip, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import type { Activite, Beneficiaire, DAssongDatabase } from '@/lib/types'
 import { exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
 import { formatMontantEspace } from '@/lib/format'
@@ -27,6 +27,60 @@ export function OperationsAndImpactView({
   const [actBudget, setActBudget] = useState('')
   const [actPrevus, setActPrevus] = useState('')
   const [actReels, setActReels] = useState('')
+  const [actListeNom, setActListeNom] = useState('')
+  const [actListeType, setActListeType] = useState<'pdf' | 'png' | undefined>(undefined)
+  const [actListeData, setActListeData] = useState('')
+  const [actListeErr, setActListeErr] = useState<string | null>(null)
+
+  const handleListeParticipantsFile = async (file: File | undefined) => {
+    if (!file) return
+    setActListeErr(null)
+    const isPng = file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+    if (!isPng && !isPdf) {
+      setActListeErr('Format accepté uniquement : PDF ou PNG (format réduit).')
+      return
+    }
+    if (isPng) {
+      try {
+        const imgUrl = URL.createObjectURL(file)
+        const img = new Image()
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve()
+          img.onerror = () => reject(new Error('Image PNG invalide'))
+          img.src = imgUrl
+        })
+        const maxW = 900
+        const scale = img.width > maxW ? maxW / img.width : 1
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+          const reducedData = canvas.toDataURL('image/png')
+          setActListeNom(file.name)
+          setActListeType('png')
+          setActListeData(reducedData)
+        }
+        URL.revokeObjectURL(imgUrl)
+      } catch {
+        setActListeErr('Impossible de compresser l’image PNG.')
+      }
+      return
+    }
+    if (file.size > 600 * 1024) {
+      setActListeErr('Le fichier PDF doit être en format réduit (≤ 600 Ko).')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setActListeNom(file.name)
+      setActListeType('pdf')
+      setActListeData(String(reader.result || ''))
+    }
+    reader.readAsDataURL(file)
+  }
 
   // Bénéficiaires
   const [editBenId, setEditBenId] = useState<string | null>(null)
@@ -47,15 +101,18 @@ export function OperationsAndImpactView({
           activites: db.activites.map((a) =>
             a.id === editActId
               ? {
-                  ...a,
-                  type_activite: actType,
-                  titre: actTitre.trim(),
-                  lieu: actLieu.trim() || 'Siège',
-                  formateur_coach: actFormateur.trim() || 'Interne',
-                  budget_alloue: Number(actBudget || 0),
-                  nb_participants_prevus: Number(actPrevus || 0),
-                  nb_participants_reels: Number(actReels || 0),
-                }
+                ...a,
+                type_activite: actType,
+                titre: actTitre.trim(),
+                lieu: actLieu.trim() || 'Siège',
+                formateur_coach: actFormateur.trim() || 'Interne',
+                budget_alloue: Number(actBudget || 0),
+                nb_participants_prevus: Number(actPrevus || 0),
+                nb_participants_reels: Number(actReels || 0),
+                ...(actListeData
+                  ? { liste_participants_nom: actListeNom, liste_participants_type: actListeType, liste_participants_data: actListeData }
+                  : {}),
+              }
               : a
           ),
         },
@@ -81,10 +138,14 @@ export function OperationsAndImpactView({
         nb_participants_reels: Number(actReels || 0),
         statut: 'planifiee',
         compte_rendu: '',
+        ...(actListeData
+          ? { liste_participants_nom: actListeNom, liste_participants_type: actListeType, liste_participants_data: actListeData }
+          : {}),
       }
       onUpdate({ ...db, activites: [item, ...db.activites] }, 'CREATION', 'activite', `${item.type_activite} — ${item.titre}`)
     }
     setActTitre(''); setActLieu(''); setActFormateur(''); setActBudget(''); setActPrevus(''); setActReels('')
+    setActListeNom(''); setActListeType(undefined); setActListeData(''); setActListeErr(null)
   }
 
   const saveBeneficiaire = (e: React.FormEvent) => {
@@ -97,14 +158,14 @@ export function OperationsAndImpactView({
           beneficiaires: db.beneficiaires.map((b) =>
             b.id === editBenId
               ? {
-                  ...b,
-                  nom_complet: benNom.trim(),
-                  type_beneficiaire: benType,
-                  genre: benGenre,
-                  age: benAge ? Number(benAge) : undefined,
-                  telephone: benTel.trim(),
-                  localite: benLoc.trim(),
-                }
+                ...b,
+                nom_complet: benNom.trim(),
+                type_beneficiaire: benType,
+                genre: benGenre,
+                age: benAge ? Number(benAge) : undefined,
+                telephone: benTel.trim(),
+                localite: benLoc.trim(),
+              }
               : b
           ),
         },
@@ -161,15 +222,21 @@ export function OperationsAndImpactView({
             <input type="number" value={actBudget} onChange={(e) => setActBudget(e.target.value)} placeholder="Budget" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input type="number" value={actPrevus} onChange={(e) => setActPrevus(e.target.value)} placeholder="Participants prévus" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input type="number" value={actReels} onChange={(e) => setActReels(e.target.value)} placeholder="Participants réels" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-primary/50 bg-accent-clair/20 px-3 py-2 text-xs font-medium text-primary hover:bg-accent-clair/40 sm:col-span-2">
+              <Paperclip className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{actListeNom ? `Joint : ${actListeNom}` : 'Joindre liste participants (PDF/PNG réduit)'}</span>
+              <input type="file" accept=".pdf,.png,application/pdf,image/png" onChange={(e) => handleListeParticipantsFile(e.target.files?.[0])} className="hidden" />
+            </label>
             <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
               <Plus className="h-4 w-4" /> {editActId ? 'Mettre à jour' : 'Planifier'}
             </button>
             {editActId && (
-              <button type="button" onClick={() => { setEditActId(null); setActTitre('') }} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <button type="button" onClick={() => { setEditActId(null); setActTitre(''); setActListeNom(''); setActListeData(''); setActListeType(undefined) }} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
                 Annuler
               </button>
             )}
           </div>
+          {actListeErr && <p className="mt-2 text-xs font-medium text-danger">{actListeErr}</p>}
         </form>
 
         <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
@@ -193,7 +260,18 @@ export function OperationsAndImpactView({
                   <td className="px-4 py-3"><span className="rounded-full bg-accent-clair px-2 py-0.5 text-xs font-medium text-primary">{a.type_activite}</span></td>
                   <td className="px-4 py-3 font-medium">{a.titre} <span className="block text-xs text-foreground-muted">{a.lieu} · {a.date_debut}</span></td>
                   <td className="px-4 py-3">{a.formateur_coach}</td>
-                  <td className="px-4 py-3 text-right">{a.nb_participants_reels} / {a.nb_participants_prevus}</td>
+                  <td className="px-4 py-3 text-right">
+                    {a.nb_participants_reels} / {a.nb_participants_prevus}
+                    {a.liste_participants_data && (
+                      <a
+                        href={a.liste_participants_data}
+                        download={a.liste_participants_nom || `participants-${a.code}.${a.liste_participants_type || 'pdf'}`}
+                        className="mt-1 inline-flex items-center gap-1 rounded bg-accent-clair px-2 py-0.5 text-[11px] font-semibold text-primary hover:underline"
+                      >
+                        <Paperclip className="h-3 w-3" /> Liste ({(a.liste_participants_type || 'pdf').toUpperCase()})
+                      </a>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right font-semibold">{fmt(a.budget_alloue)}</td>
                   <td className="px-4 py-3">
                     <select

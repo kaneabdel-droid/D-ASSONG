@@ -903,15 +903,19 @@ export function FinanceSycebnlView({
           ))}
         </div>
 
-        {/* PAGE 1 : Fiche d'identification */}
+        {/* PAGE 1 : Fiches d'identification R01 & R02 */}
         {showPage('p1') && (
-          <div className="rounded-xl border border-surface-border bg-surface p-5">
-            <h2 className="mb-3 font-bold text-primary">Page 1 — Fiche d’Identification & Référentiel</h2>
+          <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-4">
+            <h2 className="font-bold text-primary">Page 1 — R01 & R02 : Fiches Signalétique, d’Identification & Gouvernance</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-              <div><span className="text-xs text-foreground-muted block">Organisation</span><strong>{db.organisation.nom} ({db.organisation.sigle})</strong></div>
-              <div><span className="text-xs text-foreground-muted block">N° Récépissé / Agrément</span><strong>{db.organisation.numero_recepisse || '—'}</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Pays & Exercice</span><strong>{db.organisation.pays} · {db.organisation.exercice_courant}</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Norme appliquée</span><strong>{refConfig.nomCourt} ({regimeVue.toUpperCase()})</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Désignation & Sigle (R01)</span><strong>{db.organisation.nom} ({db.organisation.sigle || '—'})</strong></div>
+              <div><span className="text-xs text-foreground-muted block">N° Récépissé / NIF</span><strong>{db.organisation.numero_recepisse || '—'}</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Exercice clos le / Durée</span><strong>31/12/{db.organisation.exercice_courant} (12 mois)</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Référentiel & Cadre (R02)</span><strong>{refConfig.nomCourt} ({regimeVue.toUpperCase()})</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Forme juridique</span><strong>{db.organisation.type_structure.replace('_', ' ').toUpperCase()}</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Pays & Adresse</span><strong>{db.organisation.pays} — {db.organisation.adresse || '—'}</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Contact</span><strong>{db.organisation.telephone || '—'} · {db.organisation.email || '—'}</strong></div>
+              <div><span className="text-xs text-foreground-muted block">Autorité / Devise</span><strong>{refConfig.autorite} ({refConfig.devise})</strong></div>
             </div>
           </div>
         )}

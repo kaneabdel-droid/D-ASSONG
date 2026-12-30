@@ -282,20 +282,20 @@ export function calculerSycebnlNormal(params: {
   const dettesFournisseursEtAutres = Math.max(0, sumAccounts(ecritures, ['40', '42', '43', '44'], 'credit-debit'))
 
   const actif = [
-    { ref: 'AA', note: '3A/3C', libelle: 'Immobilisations incorporelles & corporelles', brut: immoBrut, amort: immoAmort, net: immoNet, netN1: 0 },
-    { ref: 'BA', note: '6', libelle: 'Subventions à recevoir & créances bailleurs', brut: creancesBailleurs, amort: 0, net: creancesBailleurs, netN1: 0 },
-    { ref: 'BB', note: '7', libelle: 'Autres créances et comptes de régularisation', brut: autresCreances, amort: 0, net: autresCreances, netN1: 0 },
-    { ref: 'TA', note: '8', libelle: 'Trésorerie-Actif (Banques, Caisses, Mobile Money)', brut: tresorerieActif, amort: 0, net: tresorerieActif, netN1: soldeTresorerieOuverture },
+    { ref: 'AA', note: '5A–5H', libelle: 'Immobilisations incorporelles, terrains, bâtiments & équipements', brut: immoBrut, amort: immoAmort, net: immoNet, netN1: 0 },
+    { ref: 'BA', note: '9/10', libelle: 'Adhérents, clients-usagers & créances bailleurs', brut: creancesBailleurs, amort: 0, net: creancesBailleurs, netN1: 0 },
+    { ref: 'BB', note: '10', libelle: 'Autres créances et comptes de régularisation Actif', brut: autresCreances, amort: 0, net: autresCreances, netN1: 0 },
+    { ref: 'TA', note: '13', libelle: 'Disponibilités (Banques, Caisses, Mobile Money)', brut: tresorerieActif, amort: 0, net: tresorerieActif, netN1: soldeTresorerieOuverture },
   ]
   const totalActifNet = actif.reduce((s, r) => s + r.net, 0)
 
   const passif = [
-    { ref: 'CA', note: '10', libelle: 'Fonds associatifs et dotations sans droit de reprise', net: fondsAssociatifs, netN1: 0 },
-    { ref: 'CB', note: '11', libelle: 'Réserves et report à nouveau', net: reserves, netN1: 0 },
-    { ref: 'CC', note: '29', libelle: 'Excédent ou Déficit de l’exercice', net: excedentOuDeficit, netN1: 0 },
-    { ref: 'CD', note: '12', libelle: 'Subventions d’investissement', net: subventionsInvest, netN1: 0 },
-    { ref: 'DA', note: '13', libelle: 'Fonds dédiés & provisions pour risques', net: fondsDedies, netN1: 0 },
-    { ref: 'EA', note: '15/16', libelle: 'Dettes fournisseurs, fiscales et sociales', net: dettesFournisseursEtAutres, netN1: 0 },
+    { ref: 'CA', note: '15', libelle: 'Dotation et fonds associatifs sans droit de reprise', net: fondsAssociatifs, netN1: 0 },
+    { ref: 'CB', note: '16', libelle: 'Réserves et report à nouveau (+ ou -)', net: reserves, netN1: 0 },
+    { ref: 'CC', note: '2', libelle: 'Excédent ou Déficit de l’exercice', net: excedentOuDeficit, netN1: 0 },
+    { ref: 'CD', note: '17A', libelle: 'Subventions d’investissement et provisions réglementées', net: subventionsInvest, netN1: 0 },
+    { ref: 'DA', note: '17B', libelle: 'Fonds affectés et reportés', net: fondsDedies, netN1: 0 },
+    { ref: 'EA', note: '19/20', libelle: 'Fournisseurs d’exploitation, dettes fiscales & sociales', net: dettesFournisseursEtAutres, netN1: 0 },
   ]
   const totalPassifNet = passif.reduce((s, r) => s + r.net, 0)
 
@@ -308,18 +308,18 @@ export function calculerSycebnlNormal(params: {
     bilan: { actif, passif, totalActifNet, totalPassifNet },
     compteResultat: {
       ressources: [
-        { ref: 'RA', note: '17', libelle: 'Cotisations des membres et adhérents', montant: cotisations, montantN1: 0 },
-        { ref: 'RB', note: '18', libelle: 'Subventions d’exploitation et contributions publiques', montant: subventionsExploit, montantN1: 0 },
-        { ref: 'RC', note: '19', libelle: 'Dons, legs, mécénats et aides privées', montant: donsLegs, montantN1: 0 },
-        { ref: 'RD', note: '20', libelle: 'Reprises de fonds dédiés et provisions', montant: reprisesFondsDedies, montantN1: 0 },
-        { ref: 'RE', note: '27', libelle: 'Produits financiers et autres ressources', montant: produitsFinanciers, montantN1: 0 },
+        { ref: 'RA', note: '23', libelle: 'Cotisations des membres et adhérents', montant: cotisations, montantN1: 0 },
+        { ref: 'RB', note: '23', libelle: 'Subventions d’exploitation et concours publics', montant: subventionsExploit, montantN1: 0 },
+        { ref: 'RC', note: '23', libelle: 'Dons, legs, libéralités et autres revenus', montant: donsLegs, montantN1: 0 },
+        { ref: 'RD', note: '32', libelle: 'Reprises de provisions, dépréciations et fonds affectés', montant: reprisesFondsDedies, montantN1: 0 },
+        { ref: 'RE', note: '30', libelle: 'Produits financiers et assimilés', montant: produitsFinanciers, montantN1: 0 },
       ],
       emplois: [
-        { ref: 'EA', note: '21', libelle: 'Achats de fournitures et consommables de projets', montant: achatsFournitures, montantN1: 0 },
-        { ref: 'EB', note: '22', libelle: 'Services extérieurs, loyers, missions & formations', montant: servicesExterieurs, montantN1: 0 },
-        { ref: 'EC', note: '23', libelle: 'Charges de personnel et indemnités', montant: chargesPersonnel, montantN1: 0 },
-        { ref: 'ED', note: '25', libelle: 'Aides, bourses et appuis versés aux bénéficiaires', montant: aidesBoursesBenevoles, montantN1: 0 },
-        { ref: 'EE', note: '26', libelle: 'Dotations aux amortissements et provisions', montant: dotationsAmort, montantN1: 0 },
+        { ref: 'EA', note: '24', libelle: 'Achats et variations de stocks', montant: achatsFournitures, montantN1: 0 },
+        { ref: 'EB', note: '25/26', libelle: 'Transports et services extérieurs', montant: servicesExterieurs, montantN1: 0 },
+        { ref: 'EC', note: '29', libelle: 'Charges de personnel', montant: chargesPersonnel, montantN1: 0 },
+        { ref: 'ED', note: '28', libelle: 'Autres charges (aides, bourses, appuis bénéficiaires)', montant: aidesBoursesBenevoles, montantN1: 0 },
+        { ref: 'EE', note: '31', libelle: 'Dotations aux amortissements et aux dépréciations', montant: dotationsAmort, montantN1: 0 },
       ],
       totalRessources,
       totalEmplois,
@@ -463,24 +463,36 @@ export function exporterLiasseSycebnlPDF(params: {
   const fmt = (n: number) => formatMontantEspace(n, ref.devise)
   const num = (n: number) => formatNombreEspace(n)
 
-  // PAGE 1 : Fiche d'identification
-  doc.setFontSize(14)
-  doc.text(ref.titreLiasse, 14, 18)
-  doc.setFontSize(10)
-  doc.text(`Système : ${regime === 'normal' ? 'Système Normal' : 'Système Minimal de Trésorerie (SMT)'}`, 14, 25)
+  // PAGE 1 : Fiches d'identification réglementaires (R01 & R02)
+  doc.setFontSize(13)
+  doc.text(ref.titreLiasse, 14, 16)
+  doc.setFontSize(9.5)
+  doc.text(`Système : ${regime === 'normal' ? 'Système Normal' : 'Système Minimal de Trésorerie (SMT)'} | Exercice clos le 31/12/${organisation.exercice_courant} | Durée : 12 mois`, 14, 22)
 
   autoTable(doc, {
-    startY: 32,
-    head: [['PAGE 1 — FICHE D’IDENTIFICATION & RÉFÉRENTIEL', 'Renseignements']],
+    startY: 28,
+    head: [['R01 — FICHE SIGNALÉTIQUE & D’IDENTIFICATION DE L’ENTITÉ', 'Renseignements officiels']],
     body: [
-      ['Dénomination officielle', `${organisation.nom} (${organisation.sigle || '—'})`],
-      ['Type de structure', organisation.type_structure.toUpperCase()],
-      ['N° Récépissé / Agrément', organisation.numero_recepisse || '—'],
-      ['Pays / Adresse', `${organisation.pays} — ${organisation.adresse || '—'}`],
-      ['Contact', `${organisation.telephone || ''} ${organisation.email || ''}`],
-      ['Exercice comptable', String(organisation.exercice_courant)],
-      ['Référentiel appliqué', `${ref.norme} (${ref.autorite})`],
-      ['Devise d’édition', ref.devise],
+      ['Désignation complète de l’entité', organisation.nom],
+      ['Sigle usuel', organisation.sigle || '—'],
+      ['Forme juridique / Catégorie', organisation.type_structure.replace('_', ' ').toUpperCase()],
+      ['N° Récépissé / Agrément / NIF', organisation.numero_recepisse || '—'],
+      ['Pays & Adresse géographique', `${organisation.pays} — ${organisation.adresse || '—'}`],
+      ['Téléphone & Email', `${organisation.telephone || '—'} · ${organisation.email || '—'}`],
+      ['Exercice comptable clos le', `31/12/${organisation.exercice_courant} (Durée : 12 mois)`],
+      ['Référentiel comptable appliqué', `${ref.norme} (${ref.autorite})`],
+      ['Monnaie de tenue des comptes', ref.devise],
+    ],
+  })
+
+  const yR02 = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+  autoTable(doc, {
+    startY: yR02,
+    head: [['R02 — CADRE INSTITUTIONNEL & GOUVERNANCE', 'Mentions']],
+    body: [
+      ['Régime de présentation', regime === 'normal' ? 'Système Normal (Bilan, Résultat, TFT, Notes Annexes)' : 'Système Minimal de Trésorerie (SMT)'],
+      ['Cadre des Notes Annexes', organisation.type_structure === 'projet_developpement' ? 'Projets & Programmes (Notes 1 à 24)' : 'Associations, ONG & Ordres Professionnels (Notes 1 à 35)'],
+      ['Établi via', 'D-ASSONG — Suite DembaSolution'],
     ],
   })
 
