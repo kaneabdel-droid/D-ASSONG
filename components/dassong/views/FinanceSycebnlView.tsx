@@ -22,7 +22,7 @@ export function FinanceSycebnlView({
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
   const [regimeVue, setRegimeVue] = useState<RegimeSycebnl>(db.organisation.regime_sycebnl)
   const [refPays, setRefPays] = useState<ReferentielOngCode>('OHADA')
-  const [pageLiasse, setPageLiasse] = useState<'all' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5'>('all')
+  const [pageLiasse, setPageLiasse] = useState<'all' | 'p0' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5'>('all')
   const [modeNotes, setModeNotes] = useState<ModeNotesAnnexes>(
     db.organisation.type_structure === 'projet_developpement' ? 'projet' : 'association_ordre'
   )
@@ -837,7 +837,7 @@ export function FinanceSycebnlView({
       dons: db.dotations_dons,
     })
 
-    const showPage = (p: 'p1' | 'p2' | 'p3' | 'p4' | 'p5') => pageLiasse === 'all' || pageLiasse === p
+    const showPage = (p: 'p0' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5') => pageLiasse === 'all' || pageLiasse === p
     const notesReglementaires = genererNotesAnnexesReglementaires(db, normal, modeNotes)
     const nbNotesVides = notesReglementaires.filter((n) => !n.hasData).length
     const notesAffichees = inclureNotesVides ? notesReglementaires : notesReglementaires.filter((n) => n.hasData)
@@ -906,6 +906,7 @@ export function FinanceSycebnlView({
         <div className="flex flex-wrap gap-1.5 rounded-xl border border-surface-border bg-surface p-2 text-xs font-medium">
           {[
             { id: 'all', label: 'Toutes les pages' },
+            { id: 'p0', label: 'Page de Garde' },
             { id: 'p1', label: 'Page 1 : Identification' },
             { id: 'p2', label: regimeVue === 'normal' ? 'Page 2 : Bilan' : 'Page 2 : Recettes & Dépenses' },
             { id: 'p3', label: regimeVue === 'normal' ? 'Page 3 : Compte de Résultat' : 'Page 3 : Biens & Créances' },
@@ -925,6 +926,70 @@ export function FinanceSycebnlView({
             </button>
           ))}
         </div>
+
+        {/* PAGE DE GARDE OFFICIELLE */}
+        {showPage('p0') && (
+          <div className="rounded-xl border border-surface-border bg-surface p-6 space-y-6">
+            <div className="text-xs font-bold uppercase leading-relaxed">
+              <div>REPUBLIQUE DU {(db.organisation.pays || 'SENEGAL').toUpperCase()}</div>
+              <div>MINISTERE DE L’ECONOMIE ET DES FINANCES</div>
+              <div>DIRECTION DES IMPOTS ET DOMAINES ({refConfig.autorite})</div>
+              <div>CENTRE DE DEPOT DES ETATS FINANCIERS</div>
+            </div>
+
+            <div className="text-center space-y-2 border-y border-dashed border-surface-border py-4">
+              <div className="text-base font-extrabold uppercase">ETATS FINANCIERS NORMALISES DU SYSTEME</div>
+              <div className="text-sm font-bold uppercase">COMPTABLE ({refConfig.nomCourt})</div>
+              <div className="pt-2 text-sm font-bold">EXERCICE CLOS LE : <span className="ml-2">31/12/{db.organisation.exercice_courant}</span></div>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <div className="text-center font-bold underline uppercase">DESIGNATION DE L’ENTITE</div>
+              <div className="grid gap-2 border-b border-dotted border-surface-border pb-3">
+                <div><strong>DENOMINATION SOCIALE :</strong> {db.organisation.nom}</div>
+                <div className="text-xs text-foreground-muted">(ou nom et prénoms du responsable / de l’entité)</div>
+                <div><strong>SIGLE USUEL :</strong> {db.organisation.sigle || '—'}</div>
+                <div><strong>ADRESSE COMPLETE :</strong> {db.organisation.adresse || '—'}</div>
+                <div><strong>N° D’IDENTIFICATION FISCAL / RECEPISSE :</strong> {db.organisation.numero_recepisse || '—'}</div>
+              </div>
+              <div className="text-center text-base font-extrabold underline uppercase pt-1">
+                {regimeVue === 'normal' ? 'SYSTEME NORMAL' : 'SYSTEME MINIMAL DE TRESORERIE (SMT)'}
+              </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2 text-xs">
+              <div className="rounded border border-surface-border p-3 space-y-1.5">
+                <div className="font-bold pb-1 border-b border-surface-border">Documents déposés</div>
+                {(regimeVue === 'normal'
+                  ? [
+                      'Fiche d’identification et renseignements divers',
+                      'Bilan',
+                      'Compte de résultat',
+                      'Tableau des flux de trésorerie',
+                      'Notes annexées',
+                    ]
+                  : [
+                      'Fiche d’identification et renseignements divers',
+                      'État des Recettes & Dépenses (SMT)',
+                      'État simplifié des Biens, Créances & Dons',
+                    ]
+                ).map((docName) => (
+                  <div key={docName} className="flex items-center justify-between border-b border-surface-border/60 py-1">
+                    <span>{docName}</span>
+                    <span className="font-bold text-primary">☑</span>
+                  </div>
+                ))}
+                <div className="pt-2 text-foreground-muted">Nombre de pages déposées par exemplaire : .........</div>
+                <div className="text-foreground-muted">Nombre d’exemplaires déposés : .........</div>
+              </div>
+              <div className="rounded border border-surface-border p-3 space-y-3 text-center">
+                <div className="border-b border-surface-border pb-4 font-semibold">Date de dépôt</div>
+                <div className="border-b border-surface-border pb-8 font-semibold">Nom de l’agent de la DGI ayant réceptionné le dépôt</div>
+                <div className="pb-6 font-semibold">Signature de l’agent et cachet du service</div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* PAGE 1 : Fiches d'identification R01 & R02 */}
         {showPage('p1') && (

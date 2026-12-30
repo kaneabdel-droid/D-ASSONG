@@ -467,9 +467,118 @@ export function exporterLiasseSycebnlPDF(params: {
   const fmt = (n: number) => formatMontantEspace(n, ref.devise)
   const num = (n: number) => formatNombreEspace(n)
 
+  // PAGE DE GARDE OFFICIELLE (Modèle DGI / Centre de Dépôt)
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'bold')
+  doc.text(`REPUBLIQUE DU ${(organisation.pays || 'SENEGAL').toUpperCase()}`, 14, 16)
+  doc.text("MINISTERE DE L'ECONOMIE ET DES FINANCES", 14, 21)
+  doc.text(`DIRECTION DES IMPOTS ET DOMAINES (${ref.autorite})`, 14, 26)
+  doc.text('CENTRE DE DEPOT DES ETATS FINANCIERS', 14, 31)
+
+  doc.setFontSize(12)
+  doc.text('ETATS FINANCIERS NORMALISES DU SYSTEME', 105, 44, { align: 'center' })
+  doc.setFontSize(11)
+  doc.text(`COMPTABLE (${ref.nomCourt})`, 105, 51, { align: 'center' })
+
+  doc.setLineDashPattern([2, 2], 0)
+  doc.line(55, 56, 155, 56)
+  doc.setFontSize(11)
+  doc.text(`EXERCICE CLOS LE :   31/12/${organisation.exercice_courant}`, 105, 65, { align: 'center' })
+  doc.line(55, 70, 155, 70)
+  doc.setLineDashPattern([], 0)
+
+  doc.setFontSize(11)
+  doc.text("DESIGNATION DE L'ENTITE", 105, 83, { align: 'center' })
+  doc.line(78, 84.5, 132, 84.5)
+
+  doc.setFontSize(9.5)
+  doc.setFont('helvetica', 'bold')
+  doc.text('DENOMINATION SOCIALE :', 14, 98)
+  doc.text(organisation.nom, 72, 98)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8.5)
+  doc.text("(ou nom et prénoms du responsable / de l'entité)", 14, 105)
+  doc.setLineDashPattern([0.6, 1.2], 0)
+  doc.line(14, 100, 196, 100)
+
+  doc.setFontSize(9.5)
+  doc.setFont('helvetica', 'bold')
+  doc.text('SIGLE USUEL :', 14, 117)
+  doc.setFont('helvetica', 'normal')
+  doc.text(organisation.sigle || '—', 72, 117)
+  doc.line(14, 119, 196, 119)
+
+  doc.setFont('helvetica', 'bold')
+  doc.text('ADRESSE COMPLETE :', 14, 131)
+  doc.setFont('helvetica', 'normal')
+  doc.text(organisation.adresse || '—', 72, 131)
+  doc.line(14, 133, 196, 133)
+
+  doc.setFont('helvetica', 'bold')
+  doc.text("N° D'IDENTIFICATION FISCAL :", 14, 145)
+  doc.setFont('helvetica', 'normal')
+  doc.text(organisation.numero_recepisse || '—', 72, 145)
+  doc.line(14, 147, 196, 147)
+  doc.line(14, 159, 196, 159)
+  doc.setLineDashPattern([], 0)
+
+  const sysLabel = regime === 'normal' ? 'SYSTEME NORMAL' : 'SYSTEME MINIMAL DE TRESORERIE (SMT)'
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.text(sysLabel, 105, 169, { align: 'center' })
+  doc.line(75, 170.5, 135, 170.5)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9)
+  doc.text('Documents déposés', 14, 196)
+
+  // Cadre gauche : Documents déposés
+  doc.rect(14, 200, 88, 62)
+  const docsDepos = regime === 'normal'
+    ? [
+        "Fiche d'identification et renseignements divers",
+        'Bilan',
+        'Compte de résultat',
+        'Tableau des flux de trésorerie',
+        'Notes annexées',
+      ]
+    : [
+        "Fiche d'identification et renseignements divers",
+        'État des Recettes & Dépenses (SMT)',
+        'État simplifié des Biens, Créances & Dons',
+      ]
+  docsDepos.forEach((lbl, idx) => {
+    const yRow = 207 + idx * 7
+    doc.setFontSize(8.5)
+    doc.text(lbl, 17, yRow)
+    doc.rect(94, yRow - 3.2, 4, 4)
+    doc.setFont('helvetica', 'bold')
+    doc.text('X', 94.8, yRow)
+    doc.setFont('helvetica', 'normal')
+    doc.line(14, yRow + 2, 102, yRow + 2)
+  })
+  doc.setFontSize(8)
+  doc.text('Nombre de pages déposées par exemplaire :  ........', 17, 249)
+  doc.text("Nombre d'exemplaires déposés :                   ........", 17, 256)
+
+  // Cadre droit : Administration
+  doc.rect(108, 200, 88, 62)
+  doc.setFontSize(8.5)
+  doc.text('Date de dépôt', 152, 206, { align: 'center' })
+  doc.line(108, 208, 196, 208)
+  doc.line(108, 218, 196, 218)
+  doc.text("Nom de l'agent de la DGI ayant réceptionné le dépôt", 152, 224, { align: 'center' })
+  doc.line(108, 226, 196, 226)
+  doc.line(108, 242, 196, 242)
+  doc.text("Signature de l'agent et cachet du service", 152, 248, { align: 'center' })
+  doc.line(108, 250, 196, 250)
+
   // PAGE 1 : Fiches d'identification réglementaires (R01 & R02)
+  doc.addPage()
   doc.setFontSize(13)
+  doc.setFont('helvetica', 'bold')
   doc.text(ref.titreLiasse, 14, 16)
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9.5)
   doc.text(`Système : ${regime === 'normal' ? 'Système Normal' : 'Système Minimal de Trésorerie (SMT)'} | Exercice clos le 31/12/${organisation.exercice_courant} | Durée : 12 mois`, 14, 22)
 
