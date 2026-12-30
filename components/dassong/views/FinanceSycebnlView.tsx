@@ -8,6 +8,7 @@ import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } fro
 import { exporterRapportTresoreriePDF } from '@/lib/reports-pdf'
 import { imprimerBalanceGeneralePDF, imprimerBilanOuverturePDF, imprimerJournalComptablePDF, imprimerJournalTresoreriePDF, imprimerListeInvestissementsPDF } from '@/lib/documents-pdf'
 import { genererNotesAnnexesReglementaires, type ModeNotesAnnexes } from '@/lib/notes-annexes-sycebnl'
+import { getReferentielsListes } from '@/lib/local-db'
 import { formatMontantEspace } from '@/lib/format'
 
 export function FinanceSycebnlView({
@@ -20,6 +21,7 @@ export function FinanceSycebnlView({
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const listes = getReferentielsListes(db)
   const [regimeVue, setRegimeVue] = useState<RegimeSycebnl>(db.organisation.regime_sycebnl)
   const [refPays, setRefPays] = useState<ReferentielOngCode>('OHADA')
   const [pageLiasse, setPageLiasse] = useState<'all' | 'p0' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5'>('all')
@@ -1145,6 +1147,7 @@ export function FinanceSycebnlView({
               <div className="rounded-xl border border-surface-border bg-surface p-5">
                 <h2 className="mb-3 font-bold text-primary">Page 2 — {refConfig.titreBilan}</h2>
                 <div className="grid gap-6 lg:grid-cols-2">
+                  <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
                       <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Actif</th><th className="py-2 text-center">Note</th><th className="py-2 text-right">Net N</th><th className="py-2 text-right">Net N-1</th></tr>
@@ -1156,6 +1159,8 @@ export function FinanceSycebnlView({
                       <tr className="bg-accent-clair/50 font-bold"><td colSpan={3} className="py-2">TOTAL ACTIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalActifNet)}</td><td className="py-2 text-right tabular-nums">0</td></tr>
                     </tbody>
                   </table>
+                  </div>
+                  <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
                       <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Passif</th><th className="py-2 text-center">Note</th><th className="py-2 text-right">Net N</th><th className="py-2 text-right">Net N-1</th></tr>
@@ -1167,6 +1172,7 @@ export function FinanceSycebnlView({
                       <tr className="bg-accent-clair/50 font-bold"><td colSpan={3} className="py-2">TOTAL PASSIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalPassifNet)}</td><td className="py-2 text-right tabular-nums">0</td></tr>
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             )}
@@ -1174,6 +1180,7 @@ export function FinanceSycebnlView({
             {showPage('p3') && (
               <div className="rounded-xl border border-surface-border bg-surface p-5">
                 <h2 className="mb-3 font-bold text-primary">Page 3 — {refConfig.titreResultat}</h2>
+                <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
                     <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Libellés</th><th className="py-2 text-center">Note</th><th className="py-2 text-right">Exercice N</th><th className="py-2 text-right">Exercice N-1</th></tr>
@@ -1190,6 +1197,7 @@ export function FinanceSycebnlView({
                     <tr className="font-bold bg-accent-clair/50"><td colSpan={3} className="py-2.5">{refConfig.labelResultat}</td><td className="py-2.5 text-right text-primary tabular-nums">{fmtRef(normal.compteResultat.excedentOuDeficit)}</td><td className="py-2.5 text-right tabular-nums">0</td></tr>
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
 
@@ -1255,7 +1263,7 @@ export function FinanceSycebnlView({
               <div className="rounded-xl border border-surface-border bg-surface p-5">
                 <h2 className="mb-4 font-bold text-primary">Page 2 — Système Minimal de Trésorerie (SMT) — Recettes & Dépenses</h2>
                 <div className="grid gap-6 md:grid-cols-2">
-                  <div>
+                  <div className="overflow-x-auto">
                     <h3 className="mb-2 text-sm font-semibold text-success">Encaissements / Recettes</h3>
                     <table className="w-full text-sm">
                       <tbody className="divide-y divide-surface-border">
@@ -1266,7 +1274,7 @@ export function FinanceSycebnlView({
                       </tbody>
                     </table>
                   </div>
-                  <div>
+                  <div className="overflow-x-auto">
                     <h3 className="mb-2 text-sm font-semibold text-danger">Décaissements / Dépenses</h3>
                     <table className="w-full text-sm">
                       <tbody className="divide-y divide-surface-border">
@@ -1319,12 +1327,7 @@ export function FinanceSycebnlView({
             <input value={invCode} onChange={(e) => setInvCode(e.target.value)} placeholder="Code immo" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input value={invDes} onChange={(e) => setInvDes(e.target.value)} placeholder="Désignation *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
             <select value={invCat} onChange={(e) => setInvCat(e.target.value as Investissement['categorie'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-              <option value="equipement_projet">Équipement projet</option>
-              <option value="materiel_informatique">Matériel informatique</option>
-              <option value="materiel_transport">Matériel transport</option>
-              <option value="mobilier">Mobilier</option>
-              <option value="batiment">Bâtiment</option>
-              <option value="terrain">Terrain</option>
+              {listes.types_investissement.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <input type="number" value={invVal} onChange={(e) => setInvVal(e.target.value)} placeholder="Valeur d’origine" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input type="number" value={invDuree} onChange={(e) => setInvDuree(e.target.value)} placeholder="Durée amort. (ans)" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
@@ -1427,11 +1430,7 @@ export function FinanceSycebnlView({
           <div className="grid gap-3 sm:grid-cols-6">
             <input value={regNom} onChange={(e) => setRegNom(e.target.value)} placeholder="Nom / Raison sociale *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
             <select value={regType} onChange={(e) => setRegType(e.target.value as Donateur['type_donateur'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-              <option value="particulier">Particulier</option>
-              <option value="entreprise">Entreprise / Mécène</option>
-              <option value="fondation">Fondation</option>
-              <option value="diaspora">Diaspora</option>
-              <option value="institution">Institution</option>
+              {listes.types_donateur.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <input value={regPays} onChange={(e) => setRegPays(e.target.value)} placeholder="Pays" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input value={regTel} onChange={(e) => setRegTel(e.target.value)} placeholder="Téléphone" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />

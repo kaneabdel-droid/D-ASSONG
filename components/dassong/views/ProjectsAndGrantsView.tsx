@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import type { DAssongDatabase, Partenaire, Programme, Projet, Subvention } from '@/lib/types'
 import { formatMontantEspace } from '@/lib/format'
+import { getReferentielsListes } from '@/lib/local-db'
 import { imprimerListePartenairesPDF, imprimerListeSubventionsPDF } from '@/lib/documents-pdf'
 
 export function ProjectsAndGrantsView({
@@ -16,6 +17,7 @@ export function ProjectsAndGrantsView({
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const listes = getReferentielsListes(db)
 
   // Programmes
   const [editProgId, setEditProgId] = useState<string | null>(null)
@@ -89,15 +91,15 @@ export function ProjectsAndGrantsView({
           projets: db.projets.map((p) =>
             p.id === editProjId
               ? {
-                  ...p,
-                  programme_id: projProg,
-                  code: projCode.trim() || p.code,
-                  nom: projNom.trim(),
-                  responsable: projResp.trim() || 'À désigner',
-                  zone_intervention: projZone.trim() || 'National',
-                  budget_total: Number(projBudget || 0),
-                  statut: projStatut,
-                }
+                ...p,
+                programme_id: projProg,
+                code: projCode.trim() || p.code,
+                nom: projNom.trim(),
+                responsable: projResp.trim() || 'À désigner',
+                zone_intervention: projZone.trim() || 'National',
+                budget_total: Number(projBudget || 0),
+                statut: projStatut,
+              }
               : p
           ),
         },
@@ -134,14 +136,14 @@ export function ProjectsAndGrantsView({
           subventions: db.subventions.map((s) =>
             s.id === editSubId
               ? {
-                  ...s,
-                  bailleur_id: subBailleur,
-                  projet_id: subProjet,
-                  reference_convention: subRef.trim() || s.reference_convention,
-                  intitule: subIntitule.trim(),
-                  montant_accorde: Number(subAccorde || 0),
-                  montant_recu: Number(subRecu || 0),
-                }
+                ...s,
+                bailleur_id: subBailleur,
+                projet_id: subProjet,
+                reference_convention: subRef.trim() || s.reference_convention,
+                intitule: subIntitule.trim(),
+                montant_accorde: Number(subAccorde || 0),
+                montant_recu: Number(subRecu || 0),
+              }
               : s
           ),
         },
@@ -413,11 +415,7 @@ export function ProjectsAndGrantsView({
         <div className="grid gap-3 sm:grid-cols-5">
           <input value={partNom} onChange={(e) => setPartNom(e.target.value)} placeholder="Nom du partenaire / bailleur *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
           <select value={partType} onChange={(e) => setPartType(e.target.value as Partenaire['type_partenaire'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-            <option value="bailleur">Bailleur de fonds</option>
-            <option value="technique">Partenaire technique</option>
-            <option value="ong_partenaire">ONG Partenaire</option>
-            <option value="mecene">Mécène / Entreprise</option>
-            <option value="etat">État / Collectivité</option>
+            {listes.types_partenaire.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <input value={partPays} onChange={(e) => setPartPays(e.target.value)} placeholder="Pays" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">

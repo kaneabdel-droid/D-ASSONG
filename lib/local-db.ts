@@ -1,6 +1,65 @@
 'use client'
 
-import type { DAssongDatabase, AuditEntry } from './types'
+import type { DAssongDatabase, AuditEntry, ReferentielsListes } from './types'
+
+export const DEFAULT_REFERENTIELS_LISTES: ReferentielsListes = {
+  types_activite: [
+    { value: 'formation', label: 'Formation' },
+    { value: 'accompagnement', label: 'Accompagnement' },
+    { value: 'coaching', label: 'Coaching' },
+    { value: 'atelier', label: 'Atelier' },
+    { value: 'sensibilisation', label: 'Sensibilisation' },
+    { value: 'distribution', label: 'Distribution' },
+  ],
+  types_beneficiaire: [
+    { value: 'individu', label: 'Individu' },
+    { value: 'menage', label: 'Ménage' },
+    { value: 'groupement', label: 'Groupement' },
+    { value: 'cooperative', label: 'Coopérative' },
+    { value: 'ecole', label: 'École' },
+    { value: 'centre_sante', label: 'Centre de santé' },
+  ],
+  types_partenaire: [
+    { value: 'bailleur', label: 'Bailleur de fonds' },
+    { value: 'technique', label: 'Partenaire technique' },
+    { value: 'ong_partenaire', label: 'ONG Partenaire' },
+    { value: 'mecene', label: 'Mécène / Entreprise' },
+    { value: 'etat', label: 'État / Collectivité' },
+  ],
+  types_stock: [
+    { value: 'kits_beneficiaires', label: 'Kits bénéficiaires' },
+    { value: 'intrants', label: 'Intrants' },
+    { value: 'fournitures', label: 'Fournitures bureau' },
+    { value: 'medicaments', label: 'Médicaments / Santé' },
+    { value: 'equipement', label: 'Petit équipement' },
+  ],
+  types_donateur: [
+    { value: 'particulier', label: 'Particulier' },
+    { value: 'entreprise', label: 'Entreprise / Mécène' },
+    { value: 'fondation', label: 'Fondation' },
+    { value: 'diaspora', label: 'Diaspora' },
+    { value: 'institution', label: 'Institution' },
+  ],
+  types_investissement: [
+    { value: 'equipement_projet', label: 'Équipement projet' },
+    { value: 'materiel_informatique', label: 'Matériel informatique' },
+    { value: 'materiel_transport', label: 'Matériel transport' },
+    { value: 'mobilier', label: 'Mobilier' },
+    { value: 'batiment', label: 'Bâtiment' },
+    { value: 'terrain', label: 'Terrain' },
+  ],
+}
+
+export function getReferentielsListes(db: DAssongDatabase): ReferentielsListes {
+  return {
+    types_activite: db.referentiels_listes?.types_activite?.length ? db.referentiels_listes.types_activite : DEFAULT_REFERENTIELS_LISTES.types_activite,
+    types_beneficiaire: db.referentiels_listes?.types_beneficiaire?.length ? db.referentiels_listes.types_beneficiaire : DEFAULT_REFERENTIELS_LISTES.types_beneficiaire,
+    types_partenaire: db.referentiels_listes?.types_partenaire?.length ? db.referentiels_listes.types_partenaire : DEFAULT_REFERENTIELS_LISTES.types_partenaire,
+    types_stock: db.referentiels_listes?.types_stock?.length ? db.referentiels_listes.types_stock : DEFAULT_REFERENTIELS_LISTES.types_stock,
+    types_donateur: db.referentiels_listes?.types_donateur?.length ? db.referentiels_listes.types_donateur : DEFAULT_REFERENTIELS_LISTES.types_donateur,
+    types_investissement: db.referentiels_listes?.types_investissement?.length ? db.referentiels_listes.types_investissement : DEFAULT_REFERENTIELS_LISTES.types_investissement,
+  }
+}
 
 const DB_NAME = 'dassong_local_db'
 const DB_VERSION = 1
@@ -265,13 +324,25 @@ export function createSeedDatabase(): DAssongDatabase {
         id: 'ec-1',
         exercice: year,
         date_ecriture: `${year}-01-01`,
-        journal: 'OD',
+        journal: 'AN',
         numero_piece: 'AN-001',
         compte_sycebnl: '102',
         libelle_compte: 'Fonds associatifs sans droit de reprise',
         libelle_ecriture: 'Report fonds associatifs ouverture',
         debit: 0,
         credit: 8500000,
+      },
+      {
+        id: 'ec-1b',
+        exercice: year,
+        date_ecriture: `${year}-01-01`,
+        journal: 'AN',
+        numero_piece: 'AN-001',
+        compte_sycebnl: '521',
+        libelle_compte: 'Banque Principale',
+        libelle_ecriture: 'Report solde banque ouverture',
+        debit: 8500000,
+        credit: 0,
       },
       {
         id: 'ec-2',
@@ -284,6 +355,19 @@ export function createSeedDatabase(): DAssongDatabase {
         libelle_ecriture: 'Encaissement tranche 1 FDDA',
         debit: 0,
         credit: 28000000,
+        projet_id: 'proj-1',
+      },
+      {
+        id: 'ec-2b',
+        exercice: year,
+        date_ecriture: `${year}-01-20`,
+        journal: 'BQ',
+        numero_piece: 'VIR-FDDA-01',
+        compte_sycebnl: '521',
+        libelle_compte: 'Banque Principale',
+        libelle_ecriture: 'Encaissement tranche 1 FDDA (Banque)',
+        debit: 28000000,
+        credit: 0,
         projet_id: 'proj-1',
       },
       {
@@ -300,6 +384,19 @@ export function createSeedDatabase(): DAssongDatabase {
         projet_id: 'proj-1',
       },
       {
+        id: 'ec-3b',
+        exercice: year,
+        date_ecriture: `${year}-02-15`,
+        journal: 'BQ',
+        numero_piece: 'CHQ-4412',
+        compte_sycebnl: '521',
+        libelle_compte: 'Banque Principale',
+        libelle_ecriture: 'Règlement kits irrigation (Banque)',
+        debit: 0,
+        credit: 11000000,
+        projet_id: 'proj-1',
+      },
+      {
         id: 'ec-4',
         exercice: year,
         date_ecriture: `${year}-03-10`,
@@ -310,6 +407,19 @@ export function createSeedDatabase(): DAssongDatabase {
         libelle_ecriture: 'Don mécène local',
         debit: 0,
         credit: 1500000,
+        projet_id: 'proj-2',
+      },
+      {
+        id: 'ec-4b',
+        exercice: year,
+        date_ecriture: `${year}-03-10`,
+        journal: 'CA',
+        numero_piece: 'REC-008',
+        compte_sycebnl: '571',
+        libelle_compte: 'Caisse Siège',
+        libelle_ecriture: 'Encaissement don mécène local (Caisse)',
+        debit: 1500000,
+        credit: 0,
         projet_id: 'proj-2',
       },
     ],

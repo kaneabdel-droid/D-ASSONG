@@ -1,10 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { ShieldCheck, KeyRound, Download, Upload, RotateCcw, Plus, Printer } from 'lucide-react'
-import type { DAssongDatabase, RoleUtilisateur, UtilisateurLocal } from '@/lib/types'
+import { ShieldCheck, KeyRound, Download, Upload, RotateCcw, Plus, Printer, Pencil, Trash2 } from 'lucide-react'
+import type { DAssongDatabase, ReferentielsListes, RoleUtilisateur, UtilisateurLocal } from '@/lib/types'
 import { exportEncryptedBackup, importEncryptedBackup } from '@/lib/backup-crypto'
-import { createSeedDatabase } from '@/lib/local-db'
+import { createSeedDatabase, getReferentielsListes } from '@/lib/local-db'
 import { verifyLicenseKey, type LicenseEvaluation } from '@/lib/license-crypto'
 import { imprimerJournalAuditPDF } from '@/lib/documents-pdf'
 
@@ -36,6 +36,39 @@ export function SettingsAndLicenseView({
 
   const [fAuditAction, setFAuditAction] = useState('ALL')
   const [fAuditQ, setFAuditQ] = useState('')
+
+  // Gestion des listes & types personnalisables
+  const listes = getReferentielsListes(db)
+  const [listeCle, setListeCle] = useState<keyof ReferentielsListes>('types_activite')
+  const [optLabel, setOptLabel] = useState('')
+  const [editOptValue, setEditOptValue] = useState<string | null>(null)
+
+  const saveListeOption = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!optLabel.trim()) return
+    const current = listes[listeCle]
+    if (editOptValue) {
+      const nextList = current.map((o) => (o.value === editOptValue ? { ...o, label: optLabel.trim() } : o))
+      onUpdate(
+        { ...db, referentiels_listes: { ...listes, [listeCle]: nextList } },
+        'MODIFICATION',
+        'liste_type',
+        `${listeCle}: ${optLabel.trim()}`
+      )
+      setEditOptValue(null)
+    } else {
+      const val = optLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `opt_${Date.now()}`
+      if (current.some((o) => o.value === val)) return
+      const nextList = [...current, { value: val, label: optLabel.trim() }]
+      onUpdate(
+        { ...db, referentiels_listes: { ...listes, [listeCle]: nextList } },
+        'CREATION',
+        'liste_type',
+        `${listeCle}: ${optLabel.trim()}`
+      )
+    }
+    setOptLabel('')
+  }
 
   const [uNom, setUNom] = useState('')
   const [uId, setUId] = useState('')
@@ -226,6 +259,59 @@ export function SettingsAndLicenseView({
                 <span className="ml-2 font-mono text-xs text-foreground-muted">@{u.identifiant} · {u.telephone}</span>
               </div>
               <span className="rounded-full bg-accent-clair px-2.5 py-0.5 text-xs font-semibold text-primary">{u.role}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Listes & Types Personnalisables */}
+      <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-4">
+        <div>
+          <h2 className="font-bold">Personnalisation des Listes & Types (Ajouter / Modifier)</h2>
+          <p className="text-xs text-foreground-muted">
+            Ajoutez ou renommez les types d’activités, bénéficiaires, partenaires, stocks, donateurs et investissements.
+          </p>
+        </div>
+        <form onSubmit={saveListeOption} className="grid gap-3 sm:grid-cols-4">
+          <select value={listeCle} onChange={(e) => { setListeCle(e.target.value as keyof ReferentielsListes); setEditOptValue(null); setOptLabel('') }} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+            <option value="types_activite">Types d’activités</option>
+            <option value="types_beneficiaire">Types de bénéficiaires</option>
+            <option value="types_partenaire">Types de partenaires</option>
+            <option value="types_stock">Types / catégories de stocks</option>
+            <option value="types_donateur">Types de donateurs</option>
+            <option value="types_investissement">Types d’investissements</option>
+          </select>
+          <input value={optLabel} onChange={(e) => setOptLabel(e.target.value)} placeholder="Libellé du type *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
+          <div className="flex gap-2">
+            <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+              <Plus className="h-4 w-4" /> {editOptValue ? 'Modifier' : 'Ajouter'}
+            </button>
+            {editOptValue && (
+              <button type="button" onClick={() => { setEditOptValue(null); setOptLabel('') }} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+                Annuler
+              </button>
+            )}
+          </div>
+        </form>
+        <div className="flex flex-wrap gap-2">
+          {listes[listeCle].map((opt) => (
+            <div key={opt.value} className="inline-flex items-center gap-2 rounded-lg border border-surface-border bg-sidebar px-3 py-1.5 text-xs">
+              <span className="font-medium">{opt.label}</span>
+              <button type="button" onClick={() => { setEditOptValue(opt.value); setOptLabel(opt.label) }} title="Modifier" className="text-primary">
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextList = listes[listeCle].filter((x) => x.value !== opt.value)
+                  if (nextList.length === 0) return
+                  onUpdate({ ...db, referentiels_listes: { ...listes, [listeCle]: nextList } }, 'SUPPRESSION', 'liste_type', `${listeCle}: ${opt.label}`)
+                }}
+                title="Supprimer"
+                className="text-danger"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>

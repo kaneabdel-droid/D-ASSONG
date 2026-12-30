@@ -5,6 +5,7 @@ import { Download, Paperclip, Pencil, Plus, Printer, Trash2 } from 'lucide-react
 import type { Activite, AttributionBeneficiaire, Beneficiaire, DAssongDatabase } from '@/lib/types'
 import { calculerDotationsEntiteEtBeneficiaires, construireRegistreQuiRecoitQuoi, exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
 import { formatMontantEspace } from '@/lib/format'
+import { getReferentielsListes } from '@/lib/local-db'
 import { calculerTrancheAge, imprimerListeActivitesPDF, imprimerListeBeneficiairesPDF } from '@/lib/documents-pdf'
 
 export function OperationsAndImpactView({
@@ -17,6 +18,7 @@ export function OperationsAndImpactView({
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const listes = getReferentielsListes(db)
 
   // Activités
   const [editActId, setEditActId] = useState<string | null>(null)
@@ -221,12 +223,7 @@ export function OperationsAndImpactView({
         <form onSubmit={saveActivite} className="rounded-xl border border-surface-border bg-surface p-4">
           <div className="grid gap-3 sm:grid-cols-6">
             <select value={actType} onChange={(e) => setActType(e.target.value as Activite['type_activite'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-              <option value="formation">Formation</option>
-              <option value="accompagnement">Accompagnement</option>
-              <option value="coaching">Coaching</option>
-              <option value="atelier">Atelier</option>
-              <option value="sensibilisation">Sensibilisation</option>
-              <option value="distribution">Distribution</option>
+              {listes.types_activite.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <input value={actTitre} onChange={(e) => setActTitre(e.target.value)} placeholder="Titre de l’activité *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
             <input value={actLieu} onChange={(e) => setActLieu(e.target.value)} placeholder="Lieu" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
@@ -369,12 +366,7 @@ export function OperationsAndImpactView({
           <div className="grid gap-3 sm:grid-cols-6">
             <input value={benNom} onChange={(e) => setBenNom(e.target.value)} placeholder="Nom complet / Groupement *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
             <select value={benType} onChange={(e) => setBenType(e.target.value as Beneficiaire['type_beneficiaire'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-              <option value="individu">Individu</option>
-              <option value="menage">Ménage</option>
-              <option value="groupement">Groupement</option>
-              <option value="cooperative">Coopérative</option>
-              <option value="ecole">École</option>
-              <option value="centre_sante">Centre de santé</option>
+              {listes.types_beneficiaire.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <select value={benGenre} onChange={(e) => setBenGenre(e.target.value as Beneficiaire['genre'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
               <option value="F">Féminin / Femmes</option>

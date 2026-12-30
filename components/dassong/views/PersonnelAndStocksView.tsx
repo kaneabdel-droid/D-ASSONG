@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Plus, Trash2, AlertTriangle, ArrowDownCircle, ArrowUpCircle, Printer, Pencil, FileText } from 'lucide-react'
 import type { ArticleStock, CongeRH, DAssongDatabase, PersonnelMembre, PointageRH } from '@/lib/types'
 import { formatMontantEspace, formatNombreEspace } from '@/lib/format'
+import { getReferentielsListes } from '@/lib/local-db'
 import { calculerBulletinPaie, REGLES_PAIE_ONG } from '@/lib/rh-sycebnl'
 import type { ReferentielOngCode } from '@/lib/referentiels-ong'
 import { imprimerBonLivraisonStockPDF, imprimerBulletinPaiePDF, imprimerFeuillePointagePDF, imprimerListePersonnelPDF, imprimerListeStocksPDF } from '@/lib/documents-pdf'
@@ -18,6 +19,7 @@ export function PersonnelAndStocksView({
   onUpdate: (next: DAssongDatabase, action: string, entite: string, details: string) => void
 }) {
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const listes = getReferentielsListes(db)
   const [rhTab, setRhTab] = useState<'equipe' | 'pointage' | 'conges' | 'paie'>('equipe')
   const [editPersId, setEditPersId] = useState<string | null>(null)
 
@@ -470,11 +472,7 @@ export function PersonnelAndStocksView({
           <input value={sCode} onChange={(e) => setSCode(e.target.value)} placeholder="Code article" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input value={sDes} onChange={(e) => setSDes(e.target.value)} placeholder="Désignation *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
           <select value={sCat} onChange={(e) => setSCat(e.target.value as ArticleStock['categorie'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-            <option value="kits_beneficiaires">Kits bénéficiaires</option>
-            <option value="intrants">Intrants</option>
-            <option value="fournitures">Fournitures bureau</option>
-            <option value="medicaments">Médicaments / Santé</option>
-            <option value="equipement">Petit équipement</option>
+            {listes.types_stock.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <input value={sUnite} onChange={(e) => setSUnite(e.target.value)} placeholder="Unité" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input type="number" value={sQte} onChange={(e) => setSQte(e.target.value)} placeholder="Qté initiale" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />

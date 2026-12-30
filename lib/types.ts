@@ -42,7 +42,7 @@ export interface UtilisateurLocal {
 export interface Partenaire {
   id: string
   nom: string
-  type_partenaire: 'bailleur' | 'technique' | 'ong_partenaire' | 'mecene' | 'etat'
+  type_partenaire: 'bailleur' | 'technique' | 'ong_partenaire' | 'mecene' | 'etat' | (string & {})
   pays: string
   email: string
   telephone: string
@@ -161,7 +161,7 @@ export interface Investissement {
   beneficiaire_id?: string
   code_immo: string
   designation: string
-  categorie: 'terrain' | 'batiment' | 'materiel_transport' | 'materiel_informatique' | 'mobilier' | 'equipement_projet'
+  categorie: 'terrain' | 'batiment' | 'materiel_transport' | 'materiel_informatique' | 'mobilier' | 'equipement_projet' | (string & {})
   date_acquisition: string
   valeur_origine: number
   duree_amortissement_ans: number
@@ -189,7 +189,7 @@ export interface Activite {
   id: string
   projet_id: string
   code: string
-  type_activite: 'formation' | 'accompagnement' | 'coaching' | 'atelier' | 'sensibilisation' | 'distribution'
+  type_activite: 'formation' | 'accompagnement' | 'coaching' | 'atelier' | 'sensibilisation' | 'distribution' | (string & {})
   titre: string
   lieu: string
   date_debut: string
@@ -212,7 +212,7 @@ export interface Beneficiaire {
   projet_id: string
   code: string
   nom_complet: string
-  type_beneficiaire: 'individu' | 'menage' | 'groupement' | 'cooperative' | 'ecole' | 'centre_sante'
+  type_beneficiaire: 'individu' | 'menage' | 'groupement' | 'cooperative' | 'ecole' | 'centre_sante' | (string & {})
   genre: 'F' | 'M' | 'Mixte'
   age?: number
   telephone: string
@@ -316,7 +316,7 @@ export interface ArticleStock {
   id: string
   code: string
   designation: string
-  categorie: 'fournitures' | 'kits_beneficiaires' | 'intrants' | 'medicaments' | 'equipement'
+  categorie: 'fournitures' | 'kits_beneficiaires' | 'intrants' | 'medicaments' | 'equipement' | (string & {})
   unite: string
   quantite_stock: number
   seuil_alerte: number
@@ -369,7 +369,7 @@ export interface Donateur {
   id: string
   code: string
   nom: string
-  type_donateur: 'particulier' | 'entreprise' | 'fondation' | 'diaspora' | 'institution'
+  type_donateur: 'particulier' | 'entreprise' | 'fondation' | 'diaspora' | 'institution' | (string & {})
   pays: string
   telephone: string
   email: string
@@ -399,9 +399,24 @@ export interface AttributionBeneficiaire {
   reference?: string
 }
 
+export interface ListeOption {
+  value: string
+  label: string
+}
+
+export interface ReferentielsListes {
+  types_activite: ListeOption[]
+  types_beneficiaire: ListeOption[]
+  types_partenaire: ListeOption[]
+  types_stock: ListeOption[]
+  types_donateur: ListeOption[]
+  types_investissement: ListeOption[]
+}
+
 export interface DAssongDatabase {
   version: number
   organisation: OrganisationConfig
+  referentiels_listes?: ReferentielsListes
   utilisateurs: UtilisateurLocal[]
   partenaires: Partenaire[]
   programmes: Programme[]
