@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
 $projDir = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $rootDemba = (Resolve-Path (Join-Path $projDir "..")).Path
@@ -23,6 +23,12 @@ if (Test-Path $bundleDir) { Remove-Item -Recurse -Force $bundleDir }
 New-Item -ItemType Directory -Path $bundleDir -Force | Out-Null
 
 robocopy (Join-Path $projDir ".next\standalone") $bundleDir /E /NFL /NDL /NJH /NJS /NC /NS /XD ".git" "public" /XF ".env*" "*.map" "*.d.ts" "*.runtime.dev.js" | Out-Null
+$swcHelpersSrc = Join-Path $projDir "node_modules\@swc\helpers"
+$swcHelpersDst = Join-Path $bundleDir "node_modules\@swc\helpers"
+if ((Test-Path $swcHelpersSrc) -and -not (Test-Path $swcHelpersDst)) {
+  New-Item -ItemType Directory -Path $swcHelpersDst -Force | Out-Null
+  robocopy $swcHelpersSrc $swcHelpersDst /E /NFL /NDL /NJH /NJS /NC /NS /XF "*.map" "*.d.ts" | Out-Null
+}
 foreach ($rel in @("node_modules\@next\swc-win32-x64-msvc", "node_modules\typescript", "node_modules\lightningcss", "node_modules\lightningcss-win32-x64-msvc", "node_modules\@tailwindcss", "node_modules\@img", "node_modules\sharp", "node_modules\@types", "node_modules\jiti", "node_modules\tailwindcss", "node_modules\caniuse-lite", "node_modules\lucide-react", "node_modules\jspdf", "node_modules\html2canvas", "node_modules\canvg", "node_modules\dompurify", "node_modules\core-js", "node_modules\next\dist\compiled\next-devtools", "node_modules\next\dist\compiled\webpack")) {
   $p = Join-Path $bundleDir $rel
   if (Test-Path $p) { Remove-Item -Recurse -Force $p }
