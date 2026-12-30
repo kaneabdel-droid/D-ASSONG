@@ -4,7 +4,7 @@ export interface OrganisationConfig {
   id: string
   nom: string
   sigle: string
-  type_structure: 'association' | 'ong' | 'fondation' | 'reseau'
+  type_structure: 'association' | 'ong' | 'fondation' | 'reseau' | 'ordre_professionnel' | 'projet_developpement'
   regime_sycebnl: 'normal' | 'smt'
   numero_recepisse: string
   pays: string

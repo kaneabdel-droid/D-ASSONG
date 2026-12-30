@@ -7,6 +7,7 @@ import { calculerBalanceGenerale, calculerSycebnlNormal, calculerSycebnlSmt, exp
 import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
 import { exporterRapportTresoreriePDF } from '@/lib/reports-pdf'
 import { imprimerBalanceGeneralePDF, imprimerBilanOuverturePDF, imprimerJournalComptablePDF, imprimerJournalTresoreriePDF, imprimerListeInvestissementsPDF } from '@/lib/documents-pdf'
+import { genererNotesAnnexesReglementaires, type ModeNotesAnnexes } from '@/lib/notes-annexes-sycebnl'
 import { formatMontantEspace } from '@/lib/format'
 
 export function FinanceSycebnlView({
@@ -22,6 +23,9 @@ export function FinanceSycebnlView({
   const [regimeVue, setRegimeVue] = useState<RegimeSycebnl>(db.organisation.regime_sycebnl)
   const [refPays, setRefPays] = useState<ReferentielOngCode>('OHADA')
   const [pageLiasse, setPageLiasse] = useState<'all' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5'>('all')
+  const [modeNotes, setModeNotes] = useState<ModeNotesAnnexes>(
+    db.organisation.type_structure === 'projet_developpement' ? 'projet' : 'association_ordre'
+  )
 
   // Trésorerie form
   const [editMvId, setEditMvId] = useState<string | null>(null)
@@ -822,6 +826,7 @@ export function FinanceSycebnlView({
     })
 
     const showPage = (p: 'p1' | 'p2' | 'p3' | 'p4' | 'p5') => pageLiasse === 'all' || pageLiasse === p
+    const notesReglementaires = genererNotesAnnexesReglementaires(db, normal, modeNotes)
 
     return (
       <div className="space-y-6">
@@ -831,6 +836,15 @@ export function FinanceSycebnlView({
             <p className="text-sm text-foreground-muted">{refConfig.norme} · {refConfig.autorite}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={modeNotes}
+              onChange={(e) => setModeNotes(e.target.value as ModeNotesAnnexes)}
+              className="rounded-lg border border-surface-border bg-surface px-3 py-2 text-xs font-semibold"
+              title="Cadre des Notes Annexes SYCEBNL"
+            >
+              <option value="association_ordre">Associations, ONG & Ordres (Notes 1 à 35)</option>
+              <option value="projet">Projets & Programmes (Notes 1 à 24)</option>
+            </select>
             <select
               value={refPays}
               onChange={(e) => setRefPays(e.target.value as ReferentielOngCode)}
@@ -857,7 +871,7 @@ export function FinanceSycebnlView({
               </button>
             </div>
             <button
-              onClick={() => exporterLiasseSycebnlPDF({ organisation: db.organisation, regime: regimeVue, referentiel: refPays, normal, smt })}
+              onClick={() => exporterLiasseSycebnlPDF({ organisation: db.organisation, regime: regimeVue, referentiel: refPays, normal, smt, notesReglementaires })}
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
             >
               <Download className="h-4 w-4" /> Exporter Liasse PDF
@@ -967,96 +981,39 @@ export function FinanceSycebnlView({
             )}
 
             {showPage('p5') && (
-              <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-6">
-                <h2 className="font-bold text-primary">Page 5 — {refConfig.titreAnnexe} (Notes 1 à 8)</h2>
-
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 1 — Référentiel, Règles & Méthodes Comptables</h3>
-                  <ul className="list-disc pl-5 space-y-1 text-xs text-foreground-muted">
-                    {normal.notesAnnexes.methodeEtPrincipes.map((m, idx) => <li key={idx}>{m}</li>)}
-                  </ul>
+              <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-bold text-primary">
+                    Page 5 — {refConfig.titreAnnexe} ({modeNotes === 'projet' ? 'Projets : Notes 1 à 24' : 'Associations, ONG & Ordres : Notes 1 à 35'})
+                  </h2>
+                  <span className="rounded-full bg-accent-clair px-3 py-1 text-xs font-semibold text-primary">
+                    {notesReglementaires.length} notes générées
+                  </span>
                 </div>
 
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 2 — État des Immobilisations & Amortissements</h3>
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Code</th><th className="py-1.5 text-left">Désignation</th><th className="py-1.5 text-left">Catégorie</th><th className="py-1.5 text-right">Brut</th><th className="py-1.5 text-right">Amort.</th><th className="py-1.5 text-right">VNC</th></tr></thead>
-                    <tbody className="divide-y divide-surface-border">
-                      {normal.notesAnnexes.immobilisations.map((i) => (
-                        <tr key={i.code}><td className="py-1.5 font-mono">{i.code}</td><td className="py-1.5">{i.designation}</td><td className="py-1.5">{i.categorie}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.brut)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.amort)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(i.vnc)}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 3 — Subventions & Conventions Bailleurs</h3>
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Convention</th><th className="py-1.5 text-left">Intitulé</th><th className="py-1.5 text-right">Accordé</th><th className="py-1.5 text-right">Encaissé</th><th className="py-1.5 text-right">Reste</th></tr></thead>
-                    <tbody className="divide-y divide-surface-border">
-                      {normal.notesAnnexes.subventions.map((s) => (
-                        <tr key={s.ref}><td className="py-1.5 font-mono">{s.ref}</td><td className="py-1.5">{s.intitule}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(s.accorde)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(s.recu)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(s.reste)}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 4 — Dotations, Dons, Legs & Contributions en Nature</h3>
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Reçu N°</th><th className="py-1.5 text-left">Type</th><th className="py-1.5 text-left">Donateur</th><th className="py-1.5 text-left">Affectation</th><th className="py-1.5 text-right">Valeur</th></tr></thead>
-                    <tbody className="divide-y divide-surface-border">
-                      {normal.notesAnnexes.dons.map((d, idx) => (
-                        <tr key={idx}><td className="py-1.5 font-mono">{d.recu}</td><td className="py-1.5">{d.type}</td><td className="py-1.5">{d.donateur}</td><td className="py-1.5">{d.affectation}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(d.valeur)}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 5 — État des Créances, Dettes & Engagements</h3>
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Type</th><th className="py-1.5 text-left">Tiers</th><th className="py-1.5 text-left">Objet</th><th className="py-1.5 text-left">Échéance</th><th className="py-1.5 text-right">Total</th><th className="py-1.5 text-right">Reste</th></tr></thead>
-                    <tbody className="divide-y divide-surface-border">
-                      {normal.notesAnnexes.creancesDettes.map((c, idx) => (
-                        <tr key={idx}><td className="py-1.5 font-semibold">{c.type}</td><td className="py-1.5">{c.tiers}</td><td className="py-1.5">{c.objet}</td><td className="py-1.5">{c.echeance}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(c.total)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(c.reste)}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 6 — Trésorerie & Disponibilités</h3>
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Code</th><th className="py-1.5 text-left">Compte</th><th className="py-1.5 text-left">Type</th><th className="py-1.5 text-right">Solde ouverture</th><th className="py-1.5 text-right">Solde clôture</th></tr></thead>
-                    <tbody className="divide-y divide-surface-border">
-                      {normal.notesAnnexes.tresorerie.map((t) => (
-                        <tr key={t.code}><td className="py-1.5 font-mono">{t.code}</td><td className="py-1.5">{t.intitule}</td><td className="py-1.5">{t.type}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(t.initial)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(t.actuel)}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 7 — Effectifs, Personnel RH & Adhérents</h3>
-                  <div className="grid gap-3 sm:grid-cols-4 text-xs rounded-lg bg-sidebar p-3">
-                    <div><span className="text-foreground-muted block">Effectif actif</span><strong>{normal.notesAnnexes.rhEtAdherents.effectif} collaborateur(s)</strong></div>
-                    <div><span className="text-foreground-muted block">Masse salariale mensuelle</span><strong>{fmtRef(normal.notesAnnexes.rhEtAdherents.masseSalariale)}</strong></div>
-                    <div><span className="text-foreground-muted block">Adhérents inscrits</span><strong>{normal.notesAnnexes.rhEtAdherents.nbAdherents} membre(s)</strong></div>
-                    <div><span className="text-foreground-muted block">Cotisations (encaissées / dues)</span><strong>{fmtRef(normal.notesAnnexes.rhEtAdherents.cotisationsPayees)} / {fmtRef(normal.notesAnnexes.rhEtAdherents.cotisationsDues)}</strong></div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 8 — Suivi Budgétaire par Projet</h3>
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Projet</th><th className="py-1.5 text-right">Prévu</th><th className="py-1.5 text-right">Décaissé</th><th className="py-1.5 text-right">Disponible</th><th className="py-1.5 text-right">Taux</th></tr></thead>
-                    <tbody className="divide-y divide-surface-border">
-                      {normal.notesAnnexes.suiviBudgetaire.map((b) => (
-                        <tr key={b.code}><td className="py-1.5">{b.code} — {b.projet}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(b.prevu)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(b.decaisse)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(b.disponible)}</td><td className="py-1.5 text-right font-semibold">{b.taux}%</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="space-y-4">
+                  {notesReglementaires.map((note) => (
+                    <div key={note.code} className="rounded-lg border border-surface-border p-4 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-primary">{note.code} — {note.titre}</h3>
+                      </div>
+                      <p className="text-xs text-foreground-muted">{note.commentaire}</p>
+                      {note.colonnes && note.lignes && note.lignes.length > 0 && (
+                        <div className="overflow-x-auto pt-1">
+                          <table className="w-full text-xs">
+                            <thead className="border-b border-surface-border text-foreground-muted">
+                              <tr>{note.colonnes.map((col) => <th key={col} className="py-1.5 pr-3 text-left">{col}</th>)}</tr>
+                            </thead>
+                            <tbody className="divide-y divide-surface-border">
+                              {note.lignes.map((row, idx) => (
+                                <tr key={idx}>{row.map((cell, cIdx) => <td key={cIdx} className="py-1.5 pr-3 tabular-nums">{cell}</td>)}</tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

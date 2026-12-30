@@ -2,6 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { REFERENTIELS_ONG, type ReferentielOngCode } from './referentiels-ong'
 import { formatMontantEspace, formatNombreEspace } from './format'
+import type { NoteAnnexeItem } from './notes-annexes-sycebnl'
 import type {
   Adherent,
   CompteTresorerie,
@@ -454,8 +455,9 @@ export function exporterLiasseSycebnlPDF(params: {
   referentiel?: ReferentielOngCode
   normal?: EtatsSycebnlNormal
   smt?: EtatsSycebnlSmt
+  notesReglementaires?: NoteAnnexeItem[]
 }) {
-  const { organisation, regime, normal, smt } = params
+  const { organisation, regime, normal, smt, notesReglementaires } = params
   const ref = REFERENTIELS_ONG[params.referentiel || 'OHADA']
   const doc = new jsPDF()
   const fmt = (n: number) => formatMontantEspace(n, ref.devise)
@@ -538,70 +540,60 @@ export function exporterLiasseSycebnlPDF(params: {
       ],
     })
 
-    // PAGE 5 : Notes Annexes Complètes (Notes 1 à 8)
+    // PAGE 5 : Notes Annexes Complètes (1 à 24 Projets ou 1 à 35 Associations/Ordres)
     doc.addPage()
     doc.setFontSize(12)
-    doc.text(`PAGE 5 — ${ref.titreAnnexe} (Notes 1 à 8)`, 14, 18)
-
-    autoTable(doc, {
-      startY: 24,
-      head: [['Note 1 — Règles & Méthodes Comptables']],
-      body: normal.notesAnnexes.methodeEtPrincipes.map((m) => [m]),
-    })
-
-    const yImm = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
-    autoTable(doc, {
-      startY: yImm,
-      head: [['Note 2 — Code', 'Immobilisation', 'Catégorie', 'Brut', 'Amort. cumulé', 'VNC']],
-      body: normal.notesAnnexes.immobilisations.map((i) => [i.code, i.designation, i.categorie, fmt(i.brut), fmt(i.amort), fmt(i.vnc)]),
-    })
-
-    const ySub = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
-    autoTable(doc, {
-      startY: ySub,
-      head: [['Note 3 — Convention', 'Subvention', 'Accordé', 'Encaissé', 'Reste à recevoir']],
-      body: normal.notesAnnexes.subventions.map((s) => [s.ref, s.intitule, fmt(s.accorde), fmt(s.recu), fmt(s.reste)]),
-    })
-
-    const yDon = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
-    autoTable(doc, {
-      startY: yDon,
-      head: [['Note 4 — Reçu', 'Type apport', 'Donateur', 'Affectation', 'Valeur']],
-      body: normal.notesAnnexes.dons.map((d) => [d.recu, d.type, d.donateur, d.affectation, fmt(d.valeur)]),
-    })
-
-    const yCd = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
-    autoTable(doc, {
-      startY: yCd,
-      head: [['Note 5 — Type', 'Tiers', 'Objet', 'Échéance', 'Total', 'Reste']],
-      body: normal.notesAnnexes.creancesDettes.map((c) => [c.type, c.tiers, c.objet, c.echeance, fmt(c.total), fmt(c.reste)]),
-    })
-
-    const yTr = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
-    autoTable(doc, {
-      startY: yTr,
-      head: [['Note 6 — Compte', 'Intitulé Trésorerie', 'Type', 'Solde ouverture', 'Solde clôture']],
-      body: normal.notesAnnexes.tresorerie.map((t) => [t.code, t.intitule, t.type, fmt(t.initial), fmt(t.actuel)]),
-    })
-
-    const yRh = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
-    autoTable(doc, {
-      startY: yRh,
-      head: [['Note 7 — Effectifs, RH & Adhérents', 'Valeur']],
-      body: [
-        ['Effectif salarié actif', `${normal.notesAnnexes.rhEtAdherents.effectif} collaborateur(s)`],
-        ['Masse salariale mensuelle', fmt(normal.notesAnnexes.rhEtAdherents.masseSalariale)],
-        ['Nombre d’adhérents inscrits', `${normal.notesAnnexes.rhEtAdherents.nbAdherents} membre(s)`],
-        ['Cotisations dues / encaissées', `${fmt(normal.notesAnnexes.rhEtAdherents.cotisationsDues)} / ${fmt(normal.notesAnnexes.rhEtAdherents.cotisationsPayees)}`],
-      ],
-    })
-
-    const yBud = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
-    autoTable(doc, {
-      startY: yBud,
-      head: [['Note 8 — Projet', 'Budget prévu', 'Décaissé', 'Disponible', 'Taux']],
-      body: normal.notesAnnexes.suiviBudgetaire.map((b) => [`${b.code} — ${b.projet}`, fmt(b.prevu), fmt(b.decaisse), fmt(b.disponible), `${b.taux}%`]),
-    })
+    if (notesReglementaires && notesReglementaires.length > 0) {
+      doc.text(`PAGE 5 — ${ref.titreAnnexe} (${notesReglementaires.length} notes)`, 14, 18)
+      let cursorY = 24
+      for (const note of notesReglementaires) {
+        if (cursorY > 255) {
+          doc.addPage()
+          cursorY = 18
+        }
+        autoTable(doc, {
+          startY: cursorY,
+          head: [[`${note.code} — ${note.titre}`]],
+          body: [[note.commentaire]],
+          styles: { fontSize: 8.5 },
+        })
+        cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 3
+        if (note.colonnes && note.lignes && note.lignes.length > 0) {
+          autoTable(doc, {
+            startY: cursorY,
+            head: [note.colonnes],
+            body: note.lignes,
+            styles: { fontSize: 8 },
+          })
+          cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5
+        }
+      }
+    } else {
+      doc.text(`PAGE 5 — ${ref.titreAnnexe} (Notes 1 à 8)`, 14, 18)
+      autoTable(doc, {
+        startY: 24,
+        head: [['Note 1 — Règles & Méthodes Comptables']],
+        body: normal.notesAnnexes.methodeEtPrincipes.map((m) => [m]),
+      })
+      const yImm = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+      autoTable(doc, {
+        startY: yImm,
+        head: [['Note 2 — Code', 'Immobilisation', 'Catégorie', 'Brut', 'Amort. cumulé', 'VNC']],
+        body: normal.notesAnnexes.immobilisations.map((i) => [i.code, i.designation, i.categorie, fmt(i.brut), fmt(i.amort), fmt(i.vnc)]),
+      })
+      const ySub = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+      autoTable(doc, {
+        startY: ySub,
+        head: [['Note 3 — Convention', 'Subvention', 'Accordé', 'Encaissé', 'Reste à recevoir']],
+        body: normal.notesAnnexes.subventions.map((s) => [s.ref, s.intitule, fmt(s.accorde), fmt(s.recu), fmt(s.reste)]),
+      })
+      const yBud = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+      autoTable(doc, {
+        startY: yBud,
+        head: [['Note 8 — Projet', 'Budget prévu', 'Décaissé', 'Disponible', 'Taux']],
+        body: normal.notesAnnexes.suiviBudgetaire.map((b) => [`${b.code} — ${b.projet}`, fmt(b.prevu), fmt(b.decaisse), fmt(b.disponible), `${b.taux}%`]),
+      })
+    }
   } else if (smt) {
     // PAGE 2 SMT : Recettes & Dépenses
     doc.addPage()
