@@ -939,52 +939,68 @@ export function FinanceSycebnlView({
           ))}
         </div>
 
-        {/* PAGE DE GARDE OFFICIELLE */}
+        {/* PAGE DE GARDE OFFICIELLE (Adaptée au pays) */}
         {showPage('p0') && (
           <div className="rounded-xl border border-surface-border bg-surface p-6 space-y-6">
             <div className="text-xs font-bold uppercase leading-relaxed">
-              <div>REPUBLIQUE DU {(db.organisation.pays || 'SENEGAL').toUpperCase()}</div>
-              <div>MINISTERE DE L’ECONOMIE ET DES FINANCES</div>
-              <div>DIRECTION DES IMPOTS ET DOMAINES ({refConfig.autorite})</div>
-              <div>CENTRE DE DEPOT DES ETATS FINANCIERS</div>
+              <div>{refConfig.couverture.enteteLigne1}</div>
+              <div>{refConfig.couverture.enteteLigne2}</div>
+              <div>{refConfig.couverture.enteteLigne3}</div>
+              <div>{refConfig.couverture.enteteLigne4}</div>
             </div>
 
             <div className="text-center space-y-2 border-y border-dashed border-surface-border py-4">
-              <div className="text-base font-extrabold uppercase">ETATS FINANCIERS NORMALISES DU SYSTEME</div>
-              <div className="text-sm font-bold uppercase">COMPTABLE ({refConfig.nomCourt})</div>
-              <div className="pt-2 text-sm font-bold">EXERCICE CLOS LE : <span className="ml-2">31/12/{db.organisation.exercice_courant}</span></div>
+              <div className="text-base font-extrabold uppercase">{refConfig.couverture.titreLigne1}</div>
+              <div className="text-sm font-bold uppercase">{refConfig.couverture.titreLigne2}</div>
+              <div className="pt-2 text-sm font-bold">{refConfig.couverture.labelExerciceClos} <span className="ml-2">31/12/{db.organisation.exercice_courant}</span></div>
             </div>
 
             <div className="space-y-3 text-sm">
-              <div className="text-center font-bold underline uppercase">DESIGNATION DE L’ENTITE</div>
+              <div className="text-center font-bold underline uppercase">{refConfig.couverture.labelDesignation}</div>
               <div className="grid gap-2 border-b border-dotted border-surface-border pb-3">
-                <div><strong>DENOMINATION SOCIALE :</strong> {db.organisation.nom}</div>
-                <div className="text-xs text-foreground-muted">(ou nom et prénoms du responsable / de l’entité)</div>
-                <div><strong>SIGLE USUEL :</strong> {db.organisation.sigle || '—'}</div>
-                <div><strong>ADRESSE COMPLETE :</strong> {db.organisation.adresse || '—'}</div>
-                <div><strong>N° D’IDENTIFICATION FISCAL / RECEPISSE :</strong> {db.organisation.numero_recepisse || '—'}</div>
+                <div><strong>{refConfig.couverture.labelDenomination}</strong> {db.organisation.nom}</div>
+                <div className="text-xs text-foreground-muted">
+                  {refConfig.code === 'NG' || refConfig.code === 'GH'
+                    ? '(or full name of authorized representative)'
+                    : '(ou nom et prénoms du responsable / de l’entité)'}
+                </div>
+                <div><strong>{refConfig.couverture.labelSigle}</strong> {db.organisation.sigle || '—'}</div>
+                <div><strong>{refConfig.couverture.labelAdresse}</strong> {db.organisation.adresse || '—'}</div>
+                <div><strong>{refConfig.couverture.labelIdFiscal}</strong> {db.organisation.numero_recepisse || '—'}</div>
               </div>
               <div className="text-center text-base font-extrabold underline uppercase pt-1">
-                {regimeVue === 'normal' ? 'SYSTEME NORMAL' : 'SYSTEME MINIMAL DE TRESORERIE (SMT)'}
+                {refConfig.code === 'NG' || refConfig.code === 'GH'
+                  ? 'FULL DISCLOSURE / ACCRUAL IPSAS'
+                  : regimeVue === 'normal'
+                    ? 'SYSTEME NORMAL'
+                    : 'SYSTEME MINIMAL DE TRESORERIE (SMT)'}
               </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 text-xs">
               <div className="rounded border border-surface-border p-3 space-y-1.5">
-                <div className="font-bold pb-1 border-b border-surface-border">Documents déposés</div>
-                {(regimeVue === 'normal'
+                <div className="font-bold pb-1 border-b border-surface-border">{refConfig.couverture.labelDocsDeposes}</div>
+                {(refConfig.code === 'NG' || refConfig.code === 'GH'
                   ? [
-                      'Fiche d’identification et renseignements divers',
-                      'Bilan',
-                      'Compte de résultat',
-                      'Tableau des flux de trésorerie',
-                      'Notes annexées',
+                      'Entity Identification & Statutory Particulars',
+                      'Statement of Financial Position',
+                      'Statement of Financial Performance',
+                      'Statement of Cash Flows',
+                      'Notes to the Financial Statements',
                     ]
-                  : [
-                      'Fiche d’identification et renseignements divers',
-                      'État des Recettes & Dépenses (SMT)',
-                      'État simplifié des Biens, Créances & Dons',
-                    ]
+                  : regimeVue === 'normal'
+                    ? [
+                        'Fiche d’identification et renseignements divers',
+                        'Bilan',
+                        refConfig.code === 'MA' ? 'Compte de Produits et Charges (CPC)' : 'Compte de résultat',
+                        refConfig.code === 'MA' ? 'Tableau des Emplois et Ressources (TER)' : 'Tableau des flux de trésorerie',
+                        refConfig.code === 'MA' ? 'ETIC (Notes annexes)' : 'Notes annexées',
+                      ]
+                    : [
+                        'Fiche d’identification et renseignements divers',
+                        'État des Recettes & Dépenses (SMT)',
+                        'État simplifié des Biens, Créances & Dons',
+                      ]
                 ).map((docName) => (
                   <div key={docName} className="flex items-center justify-between border-b border-surface-border/60 py-1">
                     <span>{docName}</span>
@@ -995,19 +1011,19 @@ export function FinanceSycebnlView({
                 <div className="text-foreground-muted">Nombre d’exemplaires déposés : .........</div>
               </div>
               <div className="rounded border border-surface-border p-3 space-y-3 text-center">
-                <div className="border-b border-surface-border pb-4 font-semibold">Date de dépôt</div>
-                <div className="border-b border-surface-border pb-8 font-semibold">Nom de l’agent de la DGI ayant réceptionné le dépôt</div>
-                <div className="pb-6 font-semibold">Signature de l’agent et cachet du service</div>
+                <div className="border-b border-surface-border pb-4 font-semibold">{refConfig.couverture.labelDateDepot}</div>
+                <div className="border-b border-surface-border pb-8 font-semibold">{refConfig.couverture.labelAgentReception}</div>
+                <div className="pb-6 font-semibold">{refConfig.couverture.labelSignatureCachet}</div>
               </div>
             </div>
           </div>
         )}
 
-        {/* PAGE 1 : FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS (ZA–ZI) */}
+        {/* PAGE 1 : FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS (Adaptée au pays) */}
         {showPage('p1') && (
           <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-4 text-xs">
             <h2 className="text-center text-sm font-extrabold uppercase text-primary">
-              FICHE D’IDENTIFICATION ET RENSEIGNEMENTS DIVERS
+              {refConfig.identification.titre}
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse border border-surface-border">
@@ -1049,13 +1065,13 @@ export function FinanceSycebnlView({
                   </tr>
                   <tr className="border-b border-surface-border">
                     <td className="border-r border-surface-border p-2 font-mono font-bold">ZD</td>
-                    <td className="border-r border-surface-border p-2">Greffe : {db.organisation.greffe || '—'}</td>
-                    <td className="border-r border-surface-border p-2" colSpan={2}>N° Registre / Récépissé : {db.organisation.numero_rccm || db.organisation.numero_recepisse || '—'}</td>
+                    <td className="border-r border-surface-border p-2">{refConfig.identification.labelGreffe} : {db.organisation.greffe || '—'}</td>
+                    <td className="border-r border-surface-border p-2" colSpan={2}>{refConfig.identification.labelRegistre} : {db.organisation.numero_rccm || db.organisation.numero_recepisse || '—'}</td>
                     <td className="p-2" colSpan={2}>N° Répertoire : {db.organisation.numero_repertoire || '—'}</td>
                   </tr>
                   <tr className="border-b border-surface-border">
                     <td className="border-r border-surface-border p-2 font-mono font-bold">ZE</td>
-                    <td className="border-r border-surface-border p-2">N° Caisse sociale : {db.organisation.numero_caisse_sociale || '—'}</td>
+                    <td className="border-r border-surface-border p-2">{refConfig.identification.labelCaisseSociale} : {db.organisation.numero_caisse_sociale || '—'}</td>
                     <td className="border-r border-surface-border p-2" colSpan={2}>Code Importateur : —</td>
                     <td className="p-2" colSpan={2}>Code activité : {db.organisation.code_activite || '—'}</td>
                   </tr>
@@ -1084,7 +1100,7 @@ export function FinanceSycebnlView({
                     <td className="p-2" colSpan={4}>{db.organisation.personne_contact || db.organisation.nom}</td>
                   </tr>
                   <tr className="border-b border-surface-border">
-                    <td className="border-r border-surface-border p-2 font-semibold" colSpan={2}>Comptable / Expert-comptable :</td>
+                    <td className="border-r border-surface-border p-2 font-semibold" colSpan={2}>Comptable ({refConfig.identification.labelExpertOrdre}) :</td>
                     <td className="p-2" colSpan={4}>{db.organisation.expert_comptable || 'Service Comptable Interne'}</td>
                   </tr>
                   <tr className="border-b border-surface-border">
@@ -1093,10 +1109,10 @@ export function FinanceSycebnlView({
                   </tr>
                   <tr>
                     <td className="border-r border-surface-border p-2" colSpan={4}>
-                      <strong>États financiers certifiés :</strong> ☐ Non assujettie · ☐ Non (refus) · ☐ Oui avec réserves · ☐ Oui sans réserves
+                      <strong>{refConfig.identification.labelCertifie} :</strong> ☐ Non assujettie · ☐ Non · ☐ Oui avec réserves · ☐ Oui sans réserves
                     </td>
                     <td className="p-2" colSpan={2}>
-                      <strong>Approuvés par l’AG :</strong> ☐ Non · ☐ Oui
+                      <strong>{refConfig.identification.labelApprouveAG} :</strong> ☐ Non · ☐ Oui
                     </td>
                   </tr>
                 </tbody>
@@ -1111,7 +1127,7 @@ export function FinanceSycebnlView({
                 <div className="text-foreground-muted pt-3">Signature :</div>
               </div>
               <div className="rounded border border-surface-border p-3">
-                <div className="font-bold pb-1.5 border-b border-surface-border mb-1.5">Domiciliations bancaires</div>
+                <div className="font-bold pb-1.5 border-b border-surface-border mb-1.5">{refConfig.identification.labelDomiciliations}</div>
                 {db.comptes_tresorerie.filter((c) => c.type_compte === 'banque').map((b) => (
                   <div key={b.id} className="flex justify-between py-1 border-b border-surface-border/50">
                     <span className="font-medium">{b.intitule}</span>

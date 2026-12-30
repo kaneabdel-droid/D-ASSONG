@@ -468,89 +468,105 @@ export function exporterLiasseSycebnlPDF(params: {
   const fmt = (n: number) => formatMontantEspace(n, ref.devise)
   const num = (n: number) => formatNombreEspace(n)
 
-  // PAGE DE GARDE OFFICIELLE (Modèle DGI / Centre de Dépôt)
+  // PAGE DE GARDE OFFICIELLE (Adaptée au pays & référentiel)
+  const cov = ref.couverture
+  const idCfg = ref.identification
   doc.setFontSize(9)
   doc.setFont('helvetica', 'bold')
-  doc.text(`REPUBLIQUE DU ${(organisation.pays || 'SENEGAL').toUpperCase()}`, 14, 16)
-  doc.text("MINISTERE DE L'ECONOMIE ET DES FINANCES", 14, 21)
-  doc.text(`DIRECTION DES IMPOTS ET DOMAINES (${ref.autorite})`, 14, 26)
-  doc.text('CENTRE DE DEPOT DES ETATS FINANCIERS', 14, 31)
+  doc.text(cov.enteteLigne1, 14, 16)
+  doc.text(cov.enteteLigne2, 14, 21)
+  doc.text(cov.enteteLigne3, 14, 26)
+  doc.text(cov.enteteLigne4, 14, 31)
 
   doc.setFontSize(12)
-  doc.text('ETATS FINANCIERS NORMALISES DU SYSTEME', 105, 44, { align: 'center' })
-  doc.setFontSize(11)
-  doc.text(`COMPTABLE (${ref.nomCourt})`, 105, 51, { align: 'center' })
+  doc.text(cov.titreLigne1, 105, 44, { align: 'center' })
+  doc.setFontSize(10.5)
+  doc.text(cov.titreLigne2, 105, 51, { align: 'center' })
 
   doc.setLineDashPattern([2, 2], 0)
   doc.line(55, 56, 155, 56)
   doc.setFontSize(11)
-  doc.text(`EXERCICE CLOS LE :   31/12/${organisation.exercice_courant}`, 105, 65, { align: 'center' })
+  doc.text(`${cov.labelExerciceClos}   31/12/${organisation.exercice_courant}`, 105, 65, { align: 'center' })
   doc.line(55, 70, 155, 70)
   doc.setLineDashPattern([], 0)
 
   doc.setFontSize(11)
-  doc.text("DESIGNATION DE L'ENTITE", 105, 83, { align: 'center' })
-  doc.line(78, 84.5, 132, 84.5)
+  doc.text(cov.labelDesignation, 105, 83, { align: 'center' })
+  doc.line(70, 84.5, 140, 84.5)
 
   doc.setFontSize(9.5)
   doc.setFont('helvetica', 'bold')
-  doc.text('DENOMINATION SOCIALE :', 14, 98)
-  doc.text(organisation.nom, 72, 98)
+  doc.text(cov.labelDenomination, 14, 98)
+  doc.text(organisation.nom, 74, 98)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8.5)
-  doc.text("(ou nom et prénoms du responsable / de l'entité)", 14, 105)
+  doc.text(ref.code === 'NG' || ref.code === 'GH' ? '(or full name of authorized representative)' : "(ou nom et prénoms du responsable / de l'entité)", 14, 105)
   doc.setLineDashPattern([0.6, 1.2], 0)
   doc.line(14, 100, 196, 100)
 
   doc.setFontSize(9.5)
   doc.setFont('helvetica', 'bold')
-  doc.text('SIGLE USUEL :', 14, 117)
+  doc.text(cov.labelSigle, 14, 117)
   doc.setFont('helvetica', 'normal')
-  doc.text(organisation.sigle || '—', 72, 117)
+  doc.text(organisation.sigle || '—', 74, 117)
   doc.line(14, 119, 196, 119)
 
   doc.setFont('helvetica', 'bold')
-  doc.text('ADRESSE COMPLETE :', 14, 131)
+  doc.text(cov.labelAdresse, 14, 131)
   doc.setFont('helvetica', 'normal')
-  doc.text(organisation.adresse || '—', 72, 131)
+  doc.text(organisation.adresse || '—', 74, 131)
   doc.line(14, 133, 196, 133)
 
   doc.setFont('helvetica', 'bold')
-  doc.text("N° D'IDENTIFICATION FISCAL :", 14, 145)
+  doc.text(cov.labelIdFiscal, 14, 145)
   doc.setFont('helvetica', 'normal')
-  doc.text(organisation.numero_recepisse || '—', 72, 145)
+  doc.text(organisation.numero_recepisse || '—', 82, 145)
   doc.line(14, 147, 196, 147)
   doc.line(14, 159, 196, 159)
   doc.setLineDashPattern([], 0)
 
-  const sysLabel = regime === 'normal' ? 'SYSTEME NORMAL' : 'SYSTEME MINIMAL DE TRESORERIE (SMT)'
+  const sysLabel =
+    ref.code === 'NG' || ref.code === 'GH'
+      ? 'FULL DISCLOSURE / ACCRUAL IPSAS'
+      : regime === 'normal'
+        ? 'SYSTEME NORMAL'
+        : 'SYSTEME MINIMAL DE TRESORERIE (SMT)'
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(12)
   doc.text(sysLabel, 105, 169, { align: 'center' })
-  doc.line(75, 170.5, 135, 170.5)
+  doc.line(70, 170.5, 140, 170.5)
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
-  doc.text('Documents déposés', 14, 196)
+  doc.text(cov.labelDocsDeposes, 14, 196)
 
   // Cadre gauche : Documents déposés
   doc.rect(14, 200, 88, 62)
-  const docsDepos = regime === 'normal'
-    ? [
-        "Fiche d'identification et renseignements divers",
-        'Bilan',
-        'Compte de résultat',
-        'Tableau des flux de trésorerie',
-        'Notes annexées',
-      ]
-    : [
-        "Fiche d'identification et renseignements divers",
-        'État des Recettes & Dépenses (SMT)',
-        'État simplifié des Biens, Créances & Dons',
-      ]
+  const docsDepos =
+    ref.code === 'NG' || ref.code === 'GH'
+      ? [
+          'Entity Identification & Statutory Particulars',
+          'Statement of Financial Position',
+          'Statement of Financial Performance',
+          'Statement of Cash Flows',
+          'Notes to the Financial Statements',
+        ]
+      : regime === 'normal'
+        ? [
+            "Fiche d'identification et renseignements divers",
+            'Bilan',
+            ref.code === 'MA' ? 'Compte de Produits et Charges (CPC)' : 'Compte de résultat',
+            ref.code === 'MA' ? 'Tableau des Emplois et Ressources (TER)' : 'Tableau des flux de trésorerie',
+            ref.code === 'MA' ? 'ETIC (Notes annexes)' : 'Notes annexées',
+          ]
+        : [
+            "Fiche d'identification et renseignements divers",
+            'État des Recettes & Dépenses (SMT)',
+            'État simplifié des Biens, Créances & Dons',
+          ]
   docsDepos.forEach((lbl, idx) => {
     const yRow = 207 + idx * 7
-    doc.setFontSize(8.5)
+    doc.setFontSize(8.2)
     doc.text(lbl, 17, yRow)
     doc.rect(94, yRow - 3.2, 4, 4)
     doc.setFont('helvetica', 'bold')
@@ -559,26 +575,26 @@ export function exporterLiasseSycebnlPDF(params: {
     doc.line(14, yRow + 2, 102, yRow + 2)
   })
   doc.setFontSize(8)
-  doc.text('Nombre de pages déposées par exemplaire :  ........', 17, 249)
-  doc.text("Nombre d'exemplaires déposés :                   ........", 17, 256)
+  doc.text(ref.code === 'NG' || ref.code === 'GH' ? 'Number of pages per copy :  ........' : 'Nombre de pages déposées par exemplaire :  ........', 17, 249)
+  doc.text(ref.code === 'NG' || ref.code === 'GH' ? 'Number of copies filed :    ........' : "Nombre d'exemplaires déposés :                   ........", 17, 256)
 
   // Cadre droit : Administration
   doc.rect(108, 200, 88, 62)
   doc.setFontSize(8.5)
-  doc.text('Date de dépôt', 152, 206, { align: 'center' })
+  doc.text(cov.labelDateDepot, 152, 206, { align: 'center' })
   doc.line(108, 208, 196, 208)
   doc.line(108, 218, 196, 218)
-  doc.text("Nom de l'agent de la DGI ayant réceptionné le dépôt", 152, 224, { align: 'center' })
+  doc.text(cov.labelAgentReception, 152, 224, { align: 'center' })
   doc.line(108, 226, 196, 226)
   doc.line(108, 242, 196, 242)
-  doc.text("Signature de l'agent et cachet du service", 152, 248, { align: 'center' })
+  doc.text(cov.labelSignatureCachet, 152, 248, { align: 'center' })
   doc.line(108, 250, 196, 250)
 
-  // PAGE 1 : FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS (Modèle officiel ZA–ZI)
+  // PAGE 1 : FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS (Adaptée au pays)
   doc.addPage()
   doc.setFontSize(11.5)
   doc.setFont('helvetica', 'bold')
-  doc.text("FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS", 105, 14, { align: 'center' })
+  doc.text(idCfg.titre, 105, 14, { align: 'center' })
   doc.setFont('helvetica', 'normal')
 
   autoTable(doc, {
@@ -586,25 +602,25 @@ export function exporterLiasseSycebnlPDF(params: {
     theme: 'grid',
     styles: { fontSize: 7.5, cellPadding: 1.5 },
     body: [
-      ['Dénomination sociale de l’entité :', { content: organisation.nom, colSpan: 3, styles: { fontStyle: 'bold' } }, 'Sigle :', organisation.sigle || '—'],
-      ['Adresse :', { content: organisation.adresse || '—', colSpan: 5 }],
-      ['N° d’identification fiscale :', organisation.numero_recepisse || '—', 'Exercice clos le :', `31/12/${organisation.exercice_courant}`, 'Durée (en mois) :', '12'],
+      [cov.labelDenomination, { content: organisation.nom, colSpan: 3, styles: { fontStyle: 'bold' } }, cov.labelSigle, organisation.sigle || '—'],
+      [cov.labelAdresse, { content: organisation.adresse || '—', colSpan: 5 }],
+      [cov.labelIdFiscal, organisation.numero_recepisse || '—', cov.labelExerciceClos, `31/12/${organisation.exercice_courant}`, 'Durée (mois) :', '12'],
       ['ZA', 'EXERCICE COMPTABLE :', 'DU :', `01/01/${organisation.exercice_courant}`, 'AU :', `31/12/${organisation.exercice_courant}`],
       ['ZB', "DATE D'ARRETE EFFECTIF DES COMPTES :", { content: `31/12/${organisation.exercice_courant}`, colSpan: 4 }],
       ['ZC', 'EXERCICE PRECEDENT CLOS LE :', `31/12/${organisation.exercice_courant - 1}`, 'DUREE EXERCICE PRECEDENT EN MOIS :', { content: '12', colSpan: 2 }],
-      ['ZD', `Greffe : ${organisation.greffe || '—'}`, `N° RCCM / Récépissé : ${organisation.numero_rccm || organisation.numero_recepisse || '—'}`, { content: `N° Répertoire : ${organisation.numero_repertoire || '—'}`, colSpan: 3 }],
-      ['ZE', `N° Caisse sociale : ${organisation.numero_caisse_sociale || '—'}`, 'N° Code Importateur : —', { content: `Code activité principale : ${organisation.code_activite || '—'}`, colSpan: 3 }],
+      ['ZD', `${idCfg.labelGreffe} : ${organisation.greffe || '—'}`, `${idCfg.labelRegistre} : ${organisation.numero_rccm || organisation.numero_recepisse || '—'}`, { content: `N° Répertoire : ${organisation.numero_repertoire || '—'}`, colSpan: 3 }],
+      ['ZE', `${idCfg.labelCaisseSociale} : ${organisation.numero_caisse_sociale || '—'}`, 'Code Importateur : —', { content: `Code activité : ${organisation.code_activite || '—'}`, colSpan: 3 }],
       ['ZF', { content: `Désignation : ${organisation.nom}`, colSpan: 3 }, 'Sigle :', organisation.sigle || '—'],
-      ['ZG', `Tél. : ${organisation.telephone || '—'}`, 'Télécopie : —', `BP : ${organisation.boite_postale || '—'}`, 'Ville :', organisation.ville || organisation.pays],
-      ['ZH', { content: `Adresse géographique complète : ${organisation.adresse || '—'} (${organisation.pays})`, colSpan: 5 }],
+      ['ZG', `Tél. : ${organisation.telephone || '—'}`, 'Fax : —', `BP : ${organisation.boite_postale || '—'}`, 'Ville :', organisation.ville || organisation.pays],
+      ['ZH', { content: `Adresse géographique : ${organisation.adresse || '—'} (${organisation.pays})`, colSpan: 5 }],
       ['ZI', { content: `Activité principale : ${organisation.activite_principale || organisation.type_structure.replace('_', ' ')}`, colSpan: 3 }, '% capac. util. :', '100'],
-      ['', 'Personne à contacter (informations complémentaires) :', { content: organisation.personne_contact || organisation.nom, colSpan: 4 }],
-      ['', 'Professionnel / Cabinet comptable ayant établi les états :', { content: organisation.expert_comptable || 'Service Comptable Interne', colSpan: 4 }],
-      ['', 'Noms et adresses du ou des commissaires aux comptes :', { content: organisation.commissaires_comptes || '—', colSpan: 4 }],
+      ['', 'Personne à contacter :', { content: organisation.personne_contact || organisation.nom, colSpan: 4 }],
+      ['', `Professionnel / Cabinet (${idCfg.labelExpertOrdre}) :`, { content: organisation.expert_comptable || 'Service Comptable Interne', colSpan: 4 }],
+      ['', 'Commissaires aux comptes / Auditors :', { content: organisation.commissaires_comptes || '—', colSpan: 4 }],
       [
         '',
-        { content: 'Etats financiers certifiés :  [ ] Non assujettie   [ ] Non (refus)   [ ] Oui avec réserves   [ ] Oui sans réserves', colSpan: 3 },
-        { content: 'Approuvés par l’AG :  [ ] Non   [ ] Oui', colSpan: 2 },
+        { content: `${idCfg.labelCertifie} :  [ ] Non assujettie   [ ] Non   [ ] Oui avec réserves   [ ] Oui sans réserves`, colSpan: 3 },
+        { content: `${idCfg.labelApprouveAG} :  [ ] Non   [ ] Oui`, colSpan: 2 },
       ],
     ],
   })
@@ -614,7 +630,7 @@ export function exporterLiasseSycebnlPDF(params: {
     startY: yBottomId,
     theme: 'grid',
     styles: { fontSize: 7.5, cellPadding: 1.8 },
-    head: [['Signataire des états financiers', 'Domiciliations bancaires : Banque', 'Numéro de compte']],
+    head: [['Signataire / Authorized Signatory', `${idCfg.labelDomiciliations} : ${idCfg.labelBanque}`, idCfg.labelNumeroCompte]],
     body: [
       [
         `Nom : ${organisation.signataire_nom || 'Direction / Présidence'}\nQualité : ${organisation.signataire_qualite || 'Président(e) / Directeur(trice)'}\nDate de signature : ....................\nSignature :`,
