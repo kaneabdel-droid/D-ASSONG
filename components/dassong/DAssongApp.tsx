@@ -327,7 +327,7 @@ export function DAssongApp({ initialDemo = false }: { initialDemo?: boolean }) {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {tab === 'dashboard' && <DashboardView db={db} onNavigate={setTab} />}
           {(tab === 'projets' || tab === 'subventions' || tab === 'partenaires') && (
             <ProjectsAndGrantsView mode={tab} db={db} onUpdate={handleUpdate} />

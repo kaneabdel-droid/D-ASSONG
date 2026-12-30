@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import type { DAssongDatabase, Donateur, DotationDon, EcritureComptable, Investissement, LigneBilanOuverture, MouvementTresorerie } from '@/lib/types'
 import { calculerBalanceGenerale, calculerSycebnlNormal, calculerSycebnlSmt, exporterLiasseSycebnlPDF, type RegimeSycebnl } from '@/lib/sycebnl'
-import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
+import { inferReferentielFromPays, LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
 import { exporterRapportTresoreriePDF } from '@/lib/reports-pdf'
 import { imprimerBalanceGeneralePDF, imprimerBilanOuverturePDF, imprimerJournalComptablePDF, imprimerJournalTresoreriePDF, imprimerListeInvestissementsPDF } from '@/lib/documents-pdf'
 import { genererNotesAnnexesReglementaires, type ModeNotesAnnexes } from '@/lib/notes-annexes-sycebnl'
@@ -23,7 +23,9 @@ export function FinanceSycebnlView({
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
   const listes = getReferentielsListes(db)
   const [regimeVue, setRegimeVue] = useState<RegimeSycebnl>(db.organisation.regime_sycebnl)
-  const [refPays, setRefPays] = useState<ReferentielOngCode>('OHADA')
+  const [refPays, setRefPays] = useState<ReferentielOngCode>(
+    db.organisation.referentiel_code || inferReferentielFromPays(db.organisation.pays)
+  )
   const [pageLiasse, setPageLiasse] = useState<'all' | 'p0' | 'p1' | 'p2' | 'p3' | 'p4' | 'p5'>('all')
   const [modeNotes, setModeNotes] = useState<ModeNotesAnnexes>(
     db.organisation.type_structure === 'projet_developpement' ? 'projet' : 'association_ordre'
@@ -945,7 +947,11 @@ export function FinanceSycebnlView({
         {showPage('p0') && (
           <div className="rounded-xl border border-surface-border bg-surface p-6 space-y-6">
             <div className="text-xs font-bold uppercase leading-relaxed">
-              <div>{refConfig.couverture.enteteLigne1}</div>
+              <div>
+                {refConfig.code === 'OHADA' && db.organisation.pays
+                  ? `REPUBLIQUE DU ${db.organisation.pays.toUpperCase()}`
+                  : refConfig.couverture.enteteLigne1}
+              </div>
               <div>{refConfig.couverture.enteteLigne2}</div>
               <div>{refConfig.couverture.enteteLigne3}</div>
               <div>{refConfig.couverture.enteteLigne4}</div>

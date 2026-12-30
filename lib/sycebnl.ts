@@ -473,7 +473,11 @@ export function exporterLiasseSycebnlPDF(params: {
   const idCfg = ref.identification
   doc.setFontSize(9)
   doc.setFont('helvetica', 'bold')
-  doc.text(cov.enteteLigne1, 14, 16)
+  const entete1 =
+    ref.code === 'OHADA' && organisation.pays
+      ? `REPUBLIQUE DU ${organisation.pays.toUpperCase()}`
+      : cov.enteteLigne1
+  doc.text(entete1, 14, 16)
   doc.text(cov.enteteLigne2, 14, 21)
   doc.text(cov.enteteLigne3, 14, 26)
   doc.text(cov.enteteLigne4, 14, 31)
@@ -497,7 +501,8 @@ export function exporterLiasseSycebnlPDF(params: {
   doc.setFontSize(9.5)
   doc.setFont('helvetica', 'bold')
   doc.text(cov.labelDenomination, 14, 98)
-  doc.text(organisation.nom, 74, 98)
+  const nomLines = doc.splitTextToSize(organisation.nom || '—', 118)
+  doc.text(nomLines[0] || '—', 74, 98)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(8.5)
   doc.text(ref.code === 'NG' || ref.code === 'GH' ? '(or full name of authorized representative)' : "(ou nom et prénoms du responsable / de l'entité)", 14, 105)
@@ -514,7 +519,8 @@ export function exporterLiasseSycebnlPDF(params: {
   doc.setFont('helvetica', 'bold')
   doc.text(cov.labelAdresse, 14, 131)
   doc.setFont('helvetica', 'normal')
-  doc.text(organisation.adresse || '—', 74, 131)
+  const adrLines = doc.splitTextToSize(organisation.adresse || '—', 118)
+  doc.text(adrLines.slice(0, 2), 74, 131)
   doc.line(14, 133, 196, 133)
 
   doc.setFont('helvetica', 'bold')

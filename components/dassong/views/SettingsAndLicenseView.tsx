@@ -7,6 +7,13 @@ import { exportEncryptedBackup, importEncryptedBackup } from '@/lib/backup-crypt
 import { createSeedDatabase, getReferentielsListes } from '@/lib/local-db'
 import { verifyLicenseKey, type LicenseEvaluation } from '@/lib/license-crypto'
 import { imprimerJournalAuditPDF } from '@/lib/documents-pdf'
+import {
+  inferReferentielFromPays,
+  LISTE_REFERENTIELS_ONG,
+  PAYS_EXERCICE_LISTE,
+  REFERENTIELS_ONG,
+  type ReferentielOngCode,
+} from '@/lib/referentiels-ong'
 
 export function SettingsAndLicenseView({
   db,
@@ -27,6 +34,15 @@ export function SettingsAndLicenseView({
   const [orgSigle, setOrgSigle] = useState(db.organisation.sigle)
   const [regime, setRegime] = useState<'normal' | 'smt'>(db.organisation.regime_sycebnl)
   const [recepisse, setRecepisse] = useState(db.organisation.numero_recepisse)
+  const [orgPays, setOrgPays] = useState(db.organisation.pays || 'Sénégal')
+  const [orgRef, setOrgRef] = useState<ReferentielOngCode>(
+    db.organisation.referentiel_code || inferReferentielFromPays(db.organisation.pays)
+  )
+  const [orgDevise, setOrgDevise] = useState(db.organisation.devise || 'FCFA')
+  const [orgType, setOrgType] = useState(db.organisation.type_structure || 'association_ong')
+  const [orgAdresse, setOrgAdresse] = useState(db.organisation.adresse || '')
+  const [orgTel, setOrgTel] = useState(db.organisation.telephone || '')
+  const [orgEmail, setOrgEmail] = useState(db.organisation.email || '')
 
   const [licInput, setLicInput] = useState('')
   const [licMsg, setLicMsg] = useState<string | null>(null)
@@ -80,11 +96,24 @@ export function SettingsAndLicenseView({
     onUpdate(
       {
         ...db,
-        organisation: { ...db.organisation, nom: orgNom.trim(), sigle: orgSigle.trim(), regime_sycebnl: regime, numero_recepisse: recepisse.trim() },
+        organisation: {
+          ...db.organisation,
+          nom: orgNom.trim(),
+          sigle: orgSigle.trim(),
+          regime_sycebnl: regime,
+          numero_recepisse: recepisse.trim(),
+          pays: orgPays.trim() || 'Sénégal',
+          referentiel_code: orgRef,
+          devise: orgDevise.trim() || REFERENTIELS_ONG[orgRef].devise,
+          type_structure: orgType,
+          adresse: orgAdresse.trim(),
+          telephone: orgTel.trim(),
+          email: orgEmail.trim(),
+        },
       },
       'MISE_A_JOUR',
       'organisation',
-      `Régime SYCEBNL=${regime}`
+      `Pays=${orgPays}, Référentiel=${orgRef}, Régime=${regime}`
     )
     setLicMsg('Paramètres de l’organisation enregistrés.')
   }
@@ -186,18 +215,99 @@ export function SettingsAndLicenseView({
 
       {/* Organisation & SYCEBNL */}
       <form onSubmit={saveOrg} className="rounded-xl border border-surface-border bg-surface p-5 space-y-3">
-        <h2 className="font-bold">Identité de l’Association / ONG & Régime SYCEBNL</h2>
+        <h2 className="font-bold">Identité de l’Association / ONG & Pays d’exercice</h2>
         <div className="grid gap-3 sm:grid-cols-4">
-          <input value={orgNom} onChange={(e) => setOrgNom(e.target.value)} placeholder="Nom officiel" className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
-          <input value={orgSigle} onChange={(e) => setOrgSigle(e.target.value)} placeholder="Sigle" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-          <select value={regime} onChange={(e) => setRegime(e.target.value as 'normal' | 'smt')} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-            <option value="normal">SYCEBNL — Système Normal</option>
-            <option value="smt">SYCEBNL — SMT (Minimal Trésorerie)</option>
-          </select>
-          <input value={recepisse} onChange={(e) => setRecepisse(e.target.value)} placeholder="N° Récépissé / Agrément" className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
-          <button className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-            Enregistrer
-          </button>
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Nom officiel de l’organisation</label>
+            <input value={orgNom} onChange={(e) => setOrgNom(e.target.value)} placeholder="Nom officiel" className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Sigle</label>
+            <input value={orgSigle} onChange={(e) => setOrgSigle(e.target.value)} placeholder="Sigle" className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Type de structure</label>
+            <select value={orgType} onChange={(e) => setOrgType(e.target.value as typeof orgType)} className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <option value="association_ong">Association / ONG</option>
+              <option value="projet_developpement">Projet / Programme de développement</option>
+              <option value="ordre_professionnel">Ordre professionnel</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Pays d’exercice (États financiers)</label>
+            <select
+              value={orgPays}
+              onChange={(e) => {
+                const nextPays = e.target.value
+                setOrgPays(nextPays)
+                const nextRef = inferReferentielFromPays(nextPays)
+                setOrgRef(nextRef)
+                setOrgDevise(REFERENTIELS_ONG[nextRef].devise)
+              }}
+              className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm"
+            >
+              {PAYS_EXERCICE_LISTE.map((p) => (
+                <option key={p.pays} value={p.pays}>{p.pays}</option>
+              ))}
+              {!PAYS_EXERCICE_LISTE.some((p) => p.pays === orgPays) && (
+                <option value={orgPays}>{orgPays}</option>
+              )}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Référentiel comptable</label>
+            <select
+              value={orgRef}
+              onChange={(e) => {
+                const nextRef = e.target.value as ReferentielOngCode
+                setOrgRef(nextRef)
+                setOrgDevise(REFERENTIELS_ONG[nextRef].devise)
+              }}
+              className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm"
+            >
+              {LISTE_REFERENTIELS_ONG.map((r) => (
+                <option key={r.code} value={r.code}>{r.pays} — {r.nomCourt}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Régime comptable</label>
+            <select value={regime} onChange={(e) => setRegime(e.target.value as 'normal' | 'smt')} className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <option value="normal">Système Normal</option>
+              <option value="smt">SMT (Minimal Trésorerie)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Devise</label>
+            <input value={orgDevise} onChange={(e) => setOrgDevise(e.target.value)} placeholder="FCFA, MAD, MRU..." className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">N° Récépissé / Agrément / NIF</label>
+            <input value={recepisse} onChange={(e) => setRecepisse(e.target.value)} placeholder="N° Récépissé / Agrément" className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Adresse complète</label>
+            <input value={orgAdresse} onChange={(e) => setOrgAdresse(e.target.value)} placeholder="Adresse complète" className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Téléphone</label>
+            <input value={orgTel} onChange={(e) => setOrgTel(e.target.value)} placeholder="Téléphone" className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-foreground-muted">Email</label>
+            <input type="email" value={orgEmail} onChange={(e) => setOrgEmail(e.target.value)} placeholder="Email officiel" className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          </div>
+          <div className="flex items-end">
+            <button className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+              Enregistrer
+            </button>
+          </div>
         </div>
       </form>
 

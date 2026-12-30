@@ -9,6 +9,7 @@ export interface OrganisationConfig {
   numero_recepisse: string
   pays: string
   devise: string
+  referentiel_code?: 'OHADA' | 'MA' | 'MR' | 'NG' | 'GH'
   adresse: string
   telephone: string
   email: string

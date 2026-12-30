@@ -294,3 +294,33 @@ export const REFERENTIELS_ONG: Record<ReferentielOngCode, ReferentielOngConfig> 
 
 export const LISTE_REFERENTIELS_ONG: ReferentielOngConfig[] = Object.values(REFERENTIELS_ONG)
 
+export const PAYS_EXERCICE_LISTE: { pays: string; referentiel: ReferentielOngCode }[] = [
+  { pays: 'Sénégal', referentiel: 'OHADA' },
+  { pays: 'Côte d’Ivoire', referentiel: 'OHADA' },
+  { pays: 'Mali', referentiel: 'OHADA' },
+  { pays: 'Burkina Faso', referentiel: 'OHADA' },
+  { pays: 'Niger', referentiel: 'OHADA' },
+  { pays: 'Togo', referentiel: 'OHADA' },
+  { pays: 'Bénin', referentiel: 'OHADA' },
+  { pays: 'Guinée-Bissau', referentiel: 'OHADA' },
+  { pays: 'Cameroun', referentiel: 'OHADA' },
+  { pays: 'Gabon', referentiel: 'OHADA' },
+  { pays: 'Congo', referentiel: 'OHADA' },
+  { pays: 'RD Congo', referentiel: 'OHADA' },
+  { pays: 'Tchad', referentiel: 'OHADA' },
+  { pays: 'Guinée', referentiel: 'OHADA' },
+  { pays: 'Maroc', referentiel: 'MA' },
+  { pays: 'Mauritanie', referentiel: 'MR' },
+  { pays: 'Nigéria', referentiel: 'NG' },
+  { pays: 'Ghana', referentiel: 'GH' },
+]
+
+export function inferReferentielFromPays(pays?: string): ReferentielOngCode {
+  const p = (pays || '').toLowerCase()
+  if (p.includes('maroc')) return 'MA'
+  if (p.includes('maurit')) return 'MR'
+  if (p.includes('nigér') || p.includes('nigeri')) return 'NG'
+  if (p.includes('ghana')) return 'GH'
+  return 'OHADA'
+}
+
