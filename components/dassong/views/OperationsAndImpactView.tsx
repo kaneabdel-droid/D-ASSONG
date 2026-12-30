@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Download, Paperclip, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
 import type { Activite, Beneficiaire, DAssongDatabase } from '@/lib/types'
-import { exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
+import { calculerDotationsEntiteEtBeneficiaires, exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
 import { formatMontantEspace } from '@/lib/format'
 import { calculerTrancheAge, imprimerListeActivitesPDF, imprimerListeBeneficiairesPDF } from '@/lib/documents-pdf'
 
@@ -410,6 +410,10 @@ export function OperationsAndImpactView({
   const femmesPct = db.beneficiaires.length
     ? Math.round((db.beneficiaires.filter((b) => b.genre === 'F').length / db.beneficiaires.length) * 100)
     : 0
+  const nbJeunes = db.beneficiaires.filter((b) => b.age != null && b.age <= 35).length
+  const jeunesPct = db.beneficiaires.length ? Math.round((nbJeunes / db.beneficiaires.length) * 100) : 0
+  const glob = calculerDotationsEntiteEtBeneficiaires(db)
+  const fmtPct = (v: number, tot: number) => `${fmt(v)} (${tot > 0 ? Math.round((v / tot) * 100) : 0}%)`
 
   return (
     <div className="space-y-6">
@@ -426,16 +430,21 @@ export function OperationsAndImpactView({
         </button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-surface-border bg-surface p-5">
           <div className="text-xs uppercase text-foreground-muted">Taux d’absorption budgétaire</div>
           <div className="mt-2 text-3xl font-bold text-primary">{totalBudget ? Math.round((totalDecaisse / totalBudget) * 100) : 0}%</div>
           <p className="mt-1 text-xs text-foreground-muted">{fmt(totalDecaisse)} sur {fmt(totalBudget)}</p>
         </div>
         <div className="rounded-xl border border-surface-border bg-surface p-5">
-          <div className="text-xs uppercase text-foreground-muted">Part des bénéficiaires Femmes / Groupements F</div>
+          <div className="text-xs uppercase text-foreground-muted">Part des bénéficiaires Femmes / F</div>
           <div className="mt-2 text-3xl font-bold text-secondary">{femmesPct}%</div>
           <p className="mt-1 text-xs text-foreground-muted">sur {db.beneficiaires.length} bénéficiaires actifs</p>
+        </div>
+        <div className="rounded-xl border border-surface-border bg-surface p-5">
+          <div className="text-xs uppercase text-foreground-muted">Part des bénéficiaires Jeunes (≤ 35 ans)</div>
+          <div className="mt-2 text-3xl font-bold text-primary">{jeunesPct}%</div>
+          <p className="mt-1 text-xs text-foreground-muted">{nbJeunes} / {db.beneficiaires.length} bénéficiaires</p>
         </div>
         <div className="rounded-xl border border-surface-border bg-surface p-5">
           <div className="text-xs uppercase text-foreground-muted">Immobilisations nettes</div>
@@ -444,6 +453,113 @@ export function OperationsAndImpactView({
           </div>
           <p className="mt-1 text-xs text-foreground-muted">{db.investissements.length} équipements suivis</p>
         </div>
+      </div>
+
+      {/* Synthèse Globale : Investissements, Fonds de roulement & Autres (Entité vs Bénéficiaires) */}
+      <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-4">
+        <h2 className="font-bold text-primary">Synthèse Globale — Investissements, Fonds de roulement & Autres (Entité vs Bénéficiaires)</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+          <div className="rounded-lg border border-surface-border p-4">
+            <div className="text-xs uppercase text-foreground-muted">Total pour l’Entité</div>
+            <div className="mt-1 text-xl font-bold text-primary">{fmtPct(glob.entiteTotal, glob.totalGlobal)}</div>
+            <div className="mt-2 space-y-1 text-xs text-foreground-muted">
+              <div>Investissements : <strong>{fmtPct(glob.entiteInvestissements, glob.totalGlobal)}</strong></div>
+              <div>Fonds de roulement : <strong>{fmtPct(glob.entiteFondsRoulement, glob.totalGlobal)}</strong></div>
+              <div>Autres : <strong>{fmtPct(glob.entiteAutres, glob.totalGlobal)}</strong></div>
+            </div>
+          </div>
+          <div className="rounded-lg border border-surface-border p-4">
+            <div className="text-xs uppercase text-foreground-muted">Total pour les Bénéficiaires</div>
+            <div className="mt-1 text-xl font-bold text-success">{fmtPct(glob.benefTotal, glob.totalGlobal)}</div>
+            <div className="mt-2 space-y-1 text-xs text-foreground-muted">
+              <div>Investissements : <strong>{fmtPct(glob.benefInvestissements, glob.totalGlobal)}</strong></div>
+              <div>Fonds de roulement : <strong>{fmtPct(glob.benefFondsRoulement, glob.totalGlobal)}</strong></div>
+              <div>Autres : <strong>{fmtPct(glob.benefAutres, glob.totalGlobal)}</strong></div>
+            </div>
+          </div>
+          <div className="rounded-lg border border-primary/30 bg-accent-clair/30 p-4">
+            <div className="text-xs uppercase text-primary font-semibold">Total Global Consolidé</div>
+            <div className="mt-1 text-xl font-bold text-primary">{fmt(glob.totalGlobal)} (100%)</div>
+            <div className="mt-2 space-y-1 text-xs text-foreground-muted">
+              <div>Investissements : <strong>{fmtPct(glob.entiteInvestissements + glob.benefInvestissements, glob.totalGlobal)}</strong></div>
+              <div>Fonds de roulement : <strong>{fmtPct(glob.entiteFondsRoulement + glob.benefFondsRoulement, glob.totalGlobal)}</strong></div>
+              <div>Autres : <strong>{fmtPct(glob.entiteAutres + glob.benefAutres, glob.totalGlobal)}</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Par Programme */}
+      <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface p-5 space-y-3">
+        <h2 className="font-bold text-primary">Répartition par Programme (Montants & %)</h2>
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-surface-border bg-sidebar uppercase text-foreground-muted">
+            <tr>
+              <th className="px-3 py-2">Programme</th>
+              <th className="px-3 py-2 text-right">Ent. Inv.</th>
+              <th className="px-3 py-2 text-right">Ent. FR</th>
+              <th className="px-3 py-2 text-right">Ent. Autres</th>
+              <th className="px-3 py-2 text-right">Bén. Inv.</th>
+              <th className="px-3 py-2 text-right">Bén. FR</th>
+              <th className="px-3 py-2 text-right">Bén. Autres</th>
+              <th className="px-3 py-2 text-right">Total (% Global)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-surface-border">
+            {db.programmes.map((prog) => {
+              const pids = db.projets.filter((p) => p.programme_id === prog.id).map((p) => p.id)
+              const d = calculerDotationsEntiteEtBeneficiaires(db, pids)
+              return (
+                <tr key={prog.id}>
+                  <td className="px-3 py-2 font-medium">{prog.code} — {prog.nom}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.entiteInvestissements, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.entiteFondsRoulement, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.entiteAutres, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.benefInvestissements, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.benefFondsRoulement, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.benefAutres, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtPct(d.totalGlobal, glob.totalGlobal)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Par Projet */}
+      <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface p-5 space-y-3">
+        <h2 className="font-bold text-primary">Répartition par Projet (Montants & %)</h2>
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-surface-border bg-sidebar uppercase text-foreground-muted">
+            <tr>
+              <th className="px-3 py-2">Projet</th>
+              <th className="px-3 py-2 text-right">Ent. Inv.</th>
+              <th className="px-3 py-2 text-right">Ent. FR</th>
+              <th className="px-3 py-2 text-right">Ent. Autres</th>
+              <th className="px-3 py-2 text-right">Bén. Inv.</th>
+              <th className="px-3 py-2 text-right">Bén. FR</th>
+              <th className="px-3 py-2 text-right">Bén. Autres</th>
+              <th className="px-3 py-2 text-right">Total (% Global)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-surface-border">
+            {db.projets.map((pr) => {
+              const d = calculerDotationsEntiteEtBeneficiaires(db, [pr.id])
+              return (
+                <tr key={pr.id}>
+                  <td className="px-3 py-2 font-medium">{pr.code} — {pr.nom}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.entiteInvestissements, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.entiteFondsRoulement, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.entiteAutres, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.benefInvestissements, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.benefFondsRoulement, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{fmtPct(d.benefAutres, d.totalGlobal)}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtPct(d.totalGlobal, glob.totalGlobal)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   )
