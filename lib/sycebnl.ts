@@ -228,6 +228,7 @@ export function calculerSycebnlNormal(params: {
   cotisations?: Cotisation[]
   soldeTresorerieOuverture?: number
   soldeTresorerieActuel: number
+  modeNotes?: 'association_ordre' | 'projet'
 }): EtatsSycebnlNormal {
   const {
     exercice,
@@ -244,6 +245,7 @@ export function calculerSycebnlNormal(params: {
     cotisations: cotisationsListe = [],
     soldeTresorerieOuverture = 0,
     soldeTresorerieActuel,
+    modeNotes = 'association_ordre',
   } = params
 
   const immoBrut = investissements.reduce((s, i) => s + Number(i.valeur_origine || 0), 0)
@@ -281,21 +283,23 @@ export function calculerSycebnlNormal(params: {
   const fondsDedies = Math.max(0, sumAccounts(ecritures, ['167', '19'], 'credit-debit'))
   const dettesFournisseursEtAutres = Math.max(0, sumAccounts(ecritures, ['40', '42', '43', '44'], 'credit-debit'))
 
+  const isProjet = modeNotes === 'projet'
+
   const actif = [
-    { ref: 'AA', note: '5A–5H', libelle: 'Immobilisations incorporelles, terrains, bâtiments & équipements', brut: immoBrut, amort: immoAmort, net: immoNet, netN1: 0 },
-    { ref: 'BA', note: '9/10', libelle: 'Adhérents, clients-usagers & créances bailleurs', brut: creancesBailleurs, amort: 0, net: creancesBailleurs, netN1: 0 },
-    { ref: 'BB', note: '10', libelle: 'Autres créances et comptes de régularisation Actif', brut: autresCreances, amort: 0, net: autresCreances, netN1: 0 },
-    { ref: 'TA', note: '13', libelle: 'Disponibilités (Banques, Caisses, Mobile Money)', brut: tresorerieActif, amort: 0, net: tresorerieActif, netN1: soldeTresorerieOuverture },
+    { ref: 'AA', note: isProjet ? '3' : '5A–5H', libelle: 'Immobilisations incorporelles, terrains, bâtiments & équipements', brut: immoBrut, amort: immoAmort, net: immoNet, netN1: 0 },
+    { ref: 'BA', note: isProjet ? '5' : '9/10', libelle: isProjet ? 'Avances & créances bailleurs' : 'Adhérents, clients-usagers & créances bailleurs', brut: creancesBailleurs, amort: 0, net: creancesBailleurs, netN1: 0 },
+    { ref: 'BB', note: isProjet ? '5' : '10', libelle: 'Autres créances et comptes de régularisation Actif', brut: autresCreances, amort: 0, net: autresCreances, netN1: 0 },
+    { ref: 'TA', note: isProjet ? '6' : '13', libelle: isProjet ? 'Trésorerie du projet (Comptes désignés & caisses)' : 'Disponibilités (Banques, Caisses, Mobile Money)', brut: tresorerieActif, amort: 0, net: tresorerieActif, netN1: soldeTresorerieOuverture },
   ]
   const totalActifNet = actif.reduce((s, r) => s + r.net, 0)
 
   const passif = [
-    { ref: 'CA', note: '15', libelle: 'Dotation et fonds associatifs sans droit de reprise', net: fondsAssociatifs, netN1: 0 },
-    { ref: 'CB', note: '16', libelle: 'Réserves et report à nouveau (+ ou -)', net: reserves, netN1: 0 },
-    { ref: 'CC', note: '2', libelle: 'Excédent ou Déficit de l’exercice', net: excedentOuDeficit, netN1: 0 },
-    { ref: 'CD', note: '17A', libelle: 'Subventions d’investissement et provisions réglementées', net: subventionsInvest, netN1: 0 },
-    { ref: 'DA', note: '17B', libelle: 'Fonds affectés et reportés', net: fondsDedies, netN1: 0 },
-    { ref: 'EA', note: '19/20', libelle: 'Fournisseurs d’exploitation, dettes fiscales & sociales', net: dettesFournisseursEtAutres, netN1: 0 },
+    { ref: 'CA', note: isProjet ? '7' : '15', libelle: isProjet ? 'Fonds de financement reçus des bailleurs' : 'Dotation et fonds associatifs sans droit de reprise', net: fondsAssociatifs, netN1: 0 },
+    { ref: 'CB', note: isProjet ? '7' : '16', libelle: 'Réserves et report à nouveau (+ ou -)', net: reserves, netN1: 0 },
+    { ref: 'CC', note: isProjet ? '17' : '2', libelle: 'Excédent ou Déficit de l’exercice', net: excedentOuDeficit, netN1: 0 },
+    { ref: 'CD', note: isProjet ? '7' : '17A', libelle: 'Subventions d’investissement et provisions réglementées', net: subventionsInvest, netN1: 0 },
+    { ref: 'DA', note: isProjet ? '8' : '17B', libelle: 'Fonds affectés et reportés', net: fondsDedies, netN1: 0 },
+    { ref: 'EA', note: isProjet ? '9' : '19/20', libelle: 'Fournisseurs d’exploitation, dettes fiscales & sociales', net: dettesFournisseursEtAutres, netN1: 0 },
   ]
   const totalPassifNet = passif.reduce((s, r) => s + r.net, 0)
 
@@ -308,18 +312,18 @@ export function calculerSycebnlNormal(params: {
     bilan: { actif, passif, totalActifNet, totalPassifNet },
     compteResultat: {
       ressources: [
-        { ref: 'RA', note: '23', libelle: 'Cotisations des membres et adhérents', montant: cotisations, montantN1: 0 },
-        { ref: 'RB', note: '23', libelle: 'Subventions d’exploitation et concours publics', montant: subventionsExploit, montantN1: 0 },
-        { ref: 'RC', note: '23', libelle: 'Dons, legs, libéralités et autres revenus', montant: donsLegs, montantN1: 0 },
-        { ref: 'RD', note: '32', libelle: 'Reprises de provisions, dépréciations et fonds affectés', montant: reprisesFondsDedies, montantN1: 0 },
-        { ref: 'RE', note: '30', libelle: 'Produits financiers et assimilés', montant: produitsFinanciers, montantN1: 0 },
+        { ref: 'RA', note: isProjet ? '12' : '23', libelle: 'Cotisations des membres et adhérents', montant: cotisations, montantN1: 0 },
+        { ref: 'RB', note: isProjet ? '11' : '23', libelle: 'Subventions d’exploitation et concours publics', montant: subventionsExploit, montantN1: 0 },
+        { ref: 'RC', note: isProjet ? '12' : '23', libelle: 'Dons, legs, libéralités et autres revenus', montant: donsLegs, montantN1: 0 },
+        { ref: 'RD', note: isProjet ? '8' : '32', libelle: 'Reprises de provisions, dépréciations et fonds affectés', montant: reprisesFondsDedies, montantN1: 0 },
+        { ref: 'RE', note: isProjet ? '17' : '30', libelle: 'Produits financiers et assimilés', montant: produitsFinanciers, montantN1: 0 },
       ],
       emplois: [
-        { ref: 'EA', note: '24', libelle: 'Achats et variations de stocks', montant: achatsFournitures, montantN1: 0 },
-        { ref: 'EB', note: '25/26', libelle: 'Transports et services extérieurs', montant: servicesExterieurs, montantN1: 0 },
-        { ref: 'EC', note: '29', libelle: 'Charges de personnel', montant: chargesPersonnel, montantN1: 0 },
-        { ref: 'ED', note: '28', libelle: 'Autres charges (aides, bourses, appuis bénéficiaires)', montant: aidesBoursesBenevoles, montantN1: 0 },
-        { ref: 'EE', note: '31', libelle: 'Dotations aux amortissements et aux dépréciations', montant: dotationsAmort, montantN1: 0 },
+        { ref: 'EA', note: isProjet ? '13' : '24', libelle: 'Achats et variations de stocks', montant: achatsFournitures, montantN1: 0 },
+        { ref: 'EB', note: isProjet ? '14' : '25/26', libelle: 'Transports et services extérieurs', montant: servicesExterieurs, montantN1: 0 },
+        { ref: 'EC', note: isProjet ? '15' : '29', libelle: 'Charges de personnel', montant: chargesPersonnel, montantN1: 0 },
+        { ref: 'ED', note: isProjet ? '13' : '28', libelle: 'Autres charges (aides, bourses, appuis bénéficiaires)', montant: aidesBoursesBenevoles, montantN1: 0 },
+        { ref: 'EE', note: isProjet ? '16' : '31', libelle: 'Dotations aux amortissements et aux dépréciations', montant: dotationsAmort, montantN1: 0 },
       ],
       totalRessources,
       totalEmplois,

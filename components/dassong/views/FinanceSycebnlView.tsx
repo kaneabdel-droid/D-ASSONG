@@ -26,6 +26,7 @@ export function FinanceSycebnlView({
   const [modeNotes, setModeNotes] = useState<ModeNotesAnnexes>(
     db.organisation.type_structure === 'projet_developpement' ? 'projet' : 'association_ordre'
   )
+  const [inclureNotesVides, setInclureNotesVides] = useState(false)
 
   // Trésorerie form
   const [editMvId, setEditMvId] = useState<string | null>(null)
@@ -196,15 +197,15 @@ export function FinanceSycebnlView({
       const next = db.investissements.map((i) =>
         i.id === editInvId
           ? {
-              ...i,
-              projet_id: invProjet || i.projet_id,
-              beneficiaire_id: invBenef || undefined,
-              code_immo: invCode.trim() || i.code_immo,
-              designation: invDes.trim(),
-              categorie: invCat,
-              valeur_origine: Number(invVal || 0),
-              duree_amortissement_ans: Number(invDuree || 5),
-            }
+            ...i,
+            projet_id: invProjet || i.projet_id,
+            beneficiaire_id: invBenef || undefined,
+            code_immo: invCode.trim() || i.code_immo,
+            designation: invDes.trim(),
+            categorie: invCat,
+            valeur_origine: Number(invVal || 0),
+            duree_amortissement_ans: Number(invDuree || 5),
+          }
           : i
       )
       onUpdate({ ...db, investissements: next }, 'MODIFICATION', 'investissement', invDes.trim())
@@ -237,14 +238,14 @@ export function FinanceSycebnlView({
       const next = db.dotations_dons.map((d) =>
         d.id === editDonId
           ? {
-              ...d,
-              projet_id: donProjet || d.projet_id,
-              beneficiaire_id: donBenef || undefined,
-              type_apport: donType,
-              donateur: donateur.trim(),
-              valeur_estimee: Number(donVal || 0),
-              description: donDesc.trim(),
-            }
+            ...d,
+            projet_id: donProjet || d.projet_id,
+            beneficiaire_id: donBenef || undefined,
+            type_apport: donType,
+            donateur: donateur.trim(),
+            valeur_estimee: Number(donVal || 0),
+            description: donDesc.trim(),
+          }
           : d
       )
       onUpdate({ ...db, dotations_dons: next }, 'MODIFICATION', 'dotation_don', `${donateur.trim()} (${fmt(Number(donVal || 0))})`)
@@ -825,6 +826,7 @@ export function FinanceSycebnlView({
       cotisations: db.cotisations,
       soldeTresorerieOuverture: soldeInit,
       soldeTresorerieActuel: soldeTreso,
+      modeNotes,
     })
     const smt = calculerSycebnlSmt({
       exercice: db.organisation.exercice_courant,
@@ -837,6 +839,8 @@ export function FinanceSycebnlView({
 
     const showPage = (p: 'p1' | 'p2' | 'p3' | 'p4' | 'p5') => pageLiasse === 'all' || pageLiasse === p
     const notesReglementaires = genererNotesAnnexesReglementaires(db, normal, modeNotes)
+    const nbNotesVides = notesReglementaires.filter((n) => !n.hasData).length
+    const notesAffichees = inclureNotesVides ? notesReglementaires : notesReglementaires.filter((n) => n.hasData)
 
     return (
       <div className="space-y-6">
@@ -880,8 +884,17 @@ export function FinanceSycebnlView({
                 Système Minimal (SMT)
               </button>
             </div>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-surface-border bg-surface px-3 py-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={inclureNotesVides}
+                onChange={(e) => setInclureNotesVides(e.target.checked)}
+                className="accent-primary"
+              />
+              <span>Inclure notes vides ({nbNotesVides})</span>
+            </label>
             <button
-              onClick={() => exporterLiasseSycebnlPDF({ organisation: db.organisation, regime: regimeVue, referentiel: refPays, normal, smt, notesReglementaires })}
+              onClick={() => exporterLiasseSycebnlPDF({ organisation: db.organisation, regime: regimeVue, referentiel: refPays, normal, smt, notesReglementaires: notesAffichees })}
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
             >
               <Download className="h-4 w-4" /> Exporter Liasse PDF
@@ -1004,15 +1017,20 @@ export function FinanceSycebnlView({
                     Page 5 — {refConfig.titreAnnexe} ({modeNotes === 'projet' ? 'Projets : Notes 1 à 24' : 'Associations, ONG & Ordres : Notes 1 à 35'})
                   </h2>
                   <span className="rounded-full bg-accent-clair px-3 py-1 text-xs font-semibold text-primary">
-                    {notesReglementaires.length} notes générées
+                    {notesAffichees.length} / {notesReglementaires.length} note(s) affichée(s)
                   </span>
                 </div>
 
                 <div className="space-y-4">
-                  {notesReglementaires.map((note) => (
+                  {notesAffichees.map((note) => (
                     <div key={note.code} className="rounded-lg border border-surface-border p-4 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-sm font-bold text-primary">{note.code} — {note.titre}</h3>
+                        {!note.hasData && (
+                          <span className="rounded bg-sidebar px-2 py-0.5 text-[10px] font-medium text-foreground-muted">
+                            Sans données (0)
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-foreground-muted">{note.commentaire}</p>
                       {note.colonnes && note.lignes && note.lignes.length > 0 && (
@@ -1157,43 +1175,44 @@ export function FinanceSycebnlView({
                 const ben = db.beneficiaires.find((b) => b.id === i.beneficiaire_id)
                 const pr = db.projets.find((p) => p.id === i.projet_id)
                 return (
-                <tr key={i.id}>
-                  <td className="px-4 py-3 font-mono text-primary font-semibold">{i.code_immo}</td>
-                  <td className="px-4 py-3 font-medium">{i.designation}</td>
-                  <td className="px-4 py-3 text-xs">
-                    <span className="font-medium">{ben ? `${ben.code} — ${ben.nom_complet}` : 'Entité (Siège)'}</span>
-                    {pr && <span className="block text-foreground-muted">{pr.code}</span>}
-                  </td>
-                  <td className="px-4 py-3">{i.categorie}</td>
-                  <td className="px-4 py-3 text-right">{fmt(i.valeur_origine)}</td>
-                  <td className="px-4 py-3 text-right">{fmt(i.amortissement_cumule)}</td>
-                  <td className="px-4 py-3 text-right font-bold">{fmt(Math.max(0, i.valeur_origine - i.amortissement_cumule))}</td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditInvId(i.id)
-                          setInvCode(i.code_immo)
-                          setInvDes(i.designation)
-                          setInvCat(i.categorie)
-                          setInvVal(String(i.valeur_origine))
-                          setInvDuree(String(i.duree_amortissement_ans))
-                          setInvProjet(i.projet_id)
-                          setInvBenef(i.beneficiaire_id || '')
-                        }}
-                        title="Modifier"
-                        className="text-primary hover:opacity-80"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button onClick={() => onUpdate({ ...db, investissements: db.investissements.filter((x) => x.id !== i.id) }, 'SUPPRESSION', 'investissement', i.code_immo)} className="text-danger">
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              )})}
+                  <tr key={i.id}>
+                    <td className="px-4 py-3 font-mono text-primary font-semibold">{i.code_immo}</td>
+                    <td className="px-4 py-3 font-medium">{i.designation}</td>
+                    <td className="px-4 py-3 text-xs">
+                      <span className="font-medium">{ben ? `${ben.code} — ${ben.nom_complet}` : 'Entité (Siège)'}</span>
+                      {pr && <span className="block text-foreground-muted">{pr.code}</span>}
+                    </td>
+                    <td className="px-4 py-3">{i.categorie}</td>
+                    <td className="px-4 py-3 text-right">{fmt(i.valeur_origine)}</td>
+                    <td className="px-4 py-3 text-right">{fmt(i.amortissement_cumule)}</td>
+                    <td className="px-4 py-3 text-right font-bold">{fmt(Math.max(0, i.valeur_origine - i.amortissement_cumule))}</td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditInvId(i.id)
+                            setInvCode(i.code_immo)
+                            setInvDes(i.designation)
+                            setInvCat(i.categorie)
+                            setInvVal(String(i.valeur_origine))
+                            setInvDuree(String(i.duree_amortissement_ans))
+                            setInvProjet(i.projet_id)
+                            setInvBenef(i.beneficiaire_id || '')
+                          }}
+                          title="Modifier"
+                          className="text-primary hover:opacity-80"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button onClick={() => onUpdate({ ...db, investissements: db.investissements.filter((x) => x.id !== i.id) }, 'SUPPRESSION', 'investissement', i.code_immo)} className="text-danger">
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -1327,41 +1346,42 @@ export function FinanceSycebnlView({
               const ben = db.beneficiaires.find((b) => b.id === d.beneficiaire_id)
               const pr = db.projets.find((p) => p.id === d.projet_id)
               return (
-              <tr key={d.id}>
-                <td className="px-4 py-3 font-mono font-semibold text-primary">{d.recu_fiscal_numero}</td>
-                <td className="px-4 py-3">{d.type_apport}</td>
-                <td className="px-4 py-3 font-medium">{d.donateur}</td>
-                <td className="px-4 py-3 text-xs">
-                  <span className="font-medium">{ben ? `${ben.code} — ${ben.nom_complet}` : 'Entité'}</span>
-                  {pr && <span className="block text-foreground-muted">{pr.code}</span>}
-                </td>
-                <td className="px-4 py-3">{d.description}</td>
-                <td className="px-4 py-3 text-right font-bold text-success">{fmt(d.valeur_estimee)}</td>
-                <td className="px-4 py-3 text-right">
-                  <div className="inline-flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditDonId(d.id)
-                        setDonType(d.type_apport)
-                        setDonateur(d.donateur)
-                        setDonVal(String(d.valeur_estimee))
-                        setDonDesc(d.description)
-                        setDonProjet(d.projet_id)
-                        setDonBenef(d.beneficiaire_id || '')
-                      }}
-                      title="Modifier"
-                      className="text-primary hover:opacity-80"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button onClick={() => onUpdate({ ...db, dotations_dons: db.dotations_dons.filter((x) => x.id !== d.id) }, 'SUPPRESSION', 'dotation_don', d.recu_fiscal_numero)} className="text-danger">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            )})}
+                <tr key={d.id}>
+                  <td className="px-4 py-3 font-mono font-semibold text-primary">{d.recu_fiscal_numero}</td>
+                  <td className="px-4 py-3">{d.type_apport}</td>
+                  <td className="px-4 py-3 font-medium">{d.donateur}</td>
+                  <td className="px-4 py-3 text-xs">
+                    <span className="font-medium">{ben ? `${ben.code} — ${ben.nom_complet}` : 'Entité'}</span>
+                    {pr && <span className="block text-foreground-muted">{pr.code}</span>}
+                  </td>
+                  <td className="px-4 py-3">{d.description}</td>
+                  <td className="px-4 py-3 text-right font-bold text-success">{fmt(d.valeur_estimee)}</td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditDonId(d.id)
+                          setDonType(d.type_apport)
+                          setDonateur(d.donateur)
+                          setDonVal(String(d.valeur_estimee))
+                          setDonDesc(d.description)
+                          setDonProjet(d.projet_id)
+                          setDonBenef(d.beneficiaire_id || '')
+                        }}
+                        title="Modifier"
+                        className="text-primary hover:opacity-80"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button onClick={() => onUpdate({ ...db, dotations_dons: db.dotations_dons.filter((x) => x.id !== d.id) }, 'SUPPRESSION', 'dotation_don', d.recu_fiscal_numero)} className="text-danger">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
