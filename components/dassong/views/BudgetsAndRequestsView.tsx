@@ -31,6 +31,7 @@ export function BudgetsAndRequestsView({
   const [dfMontant, setDfMontant] = useState('')
   const [dfDemandeur, setDfDemandeur] = useState('')
   const [dfBenef, setDfBenef] = useState('')
+  const [dfBenefId, setDfBenefId] = useState('')
   const [dfUrgence, setDfUrgence] = useState<DemandeFonds['urgence']>('normale')
 
   const saveLigne = (e: React.FormEvent) => {
@@ -43,13 +44,13 @@ export function BudgetsAndRequestsView({
           lignes_budgetaires: db.lignes_budgetaires.map((l) =>
             l.id === editLigneId
               ? {
-                  ...l,
-                  projet_id: projetId,
-                  code_ligne: codeLigne.trim() || l.code_ligne,
-                  rubrique: rubrique.trim(),
-                  categorie,
-                  montant_prevu: Number(montantPrevu || 0),
-                }
+                ...l,
+                projet_id: projetId,
+                code_ligne: codeLigne.trim() || l.code_ligne,
+                rubrique: rubrique.trim(),
+                categorie,
+                montant_prevu: Number(montantPrevu || 0),
+              }
               : l
           ),
         },
@@ -85,15 +86,16 @@ export function BudgetsAndRequestsView({
           demandes_fonds: db.demandes_fonds.map((d) =>
             d.id === editDfId
               ? {
-                  ...d,
-                  projet_id: dfProjet,
-                  ligne_budgetaire_id: dfLigne,
-                  objet: dfObjet.trim(),
-                  montant_demande: Number(dfMontant || 0),
-                  demandeur: dfDemandeur.trim() || d.demandeur,
-                  beneficiaire_paiement: dfBenef.trim() || d.beneficiaire_paiement,
-                  urgence: dfUrgence,
-                }
+                ...d,
+                projet_id: dfProjet,
+                ligne_budgetaire_id: dfLigne,
+                objet: dfObjet.trim(),
+                montant_demande: Number(dfMontant || 0),
+                demandeur: dfDemandeur.trim() || d.demandeur,
+                beneficiaire_paiement: dfBenef.trim() || d.beneficiaire_paiement,
+                beneficiaire_id: dfBenefId || undefined,
+                urgence: dfUrgence,
+              }
               : d
           ),
         },
@@ -112,13 +114,14 @@ export function BudgetsAndRequestsView({
         montant_demande: Number(dfMontant || 0),
         demandeur: dfDemandeur.trim() || 'Chef de projet',
         beneficiaire_paiement: dfBenef.trim() || 'Prestataire',
+        beneficiaire_id: dfBenefId || undefined,
         date_demande: new Date().toISOString().slice(0, 10),
         urgence: dfUrgence,
         statut: 'soumise',
       }
       onUpdate({ ...db, demandes_fonds: [item, ...db.demandes_fonds] }, 'SOUMISSION', 'demande_fonds', `${item.reference} (${fmt(item.montant_demande)})`)
     }
-    setDfObjet(''); setDfMontant(''); setDfBenef(''); setDfDemandeur('')
+    setDfObjet(''); setDfMontant(''); setDfBenef(''); setDfBenefId(''); setDfDemandeur('')
   }
 
   const advanceDemande = (df: DemandeFonds, nextStatut: DemandeFonds['statut']) => {
@@ -300,6 +303,18 @@ export function BudgetsAndRequestsView({
           <input value={dfObjet} onChange={(e) => setDfObjet(e.target.value)} placeholder="Objet de la demande *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
           <input type="number" value={dfMontant} onChange={(e) => setDfMontant(e.target.value)} placeholder="Montant demandé *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input value={dfDemandeur} onChange={(e) => setDfDemandeur(e.target.value)} placeholder="Demandeur" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          <select
+            value={dfBenefId}
+            onChange={(e) => {
+              setDfBenefId(e.target.value)
+              const b = db.beneficiaires.find((x) => x.id === e.target.value)
+              if (b) setDfBenef(`${b.code} — ${b.nom_complet}`)
+            }}
+            className="rounded-lg border border-surface-border px-3 py-2 text-sm"
+          >
+            <option value="">Destinataire libre / Prestataire</option>
+            {db.beneficiaires.map((b) => <option key={b.id} value={b.id}>Bénéficiaire : {b.code} — {b.nom_complet}</option>)}
+          </select>
           <input value={dfBenef} onChange={(e) => setDfBenef(e.target.value)} placeholder="Bénéficiaire du paiement" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <div className="flex gap-2">
             <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
@@ -333,7 +348,7 @@ export function BudgetsAndRequestsView({
                   onClick={() => {
                     setEditDfId(df.id); setDfProjet(df.projet_id); setDfLigne(df.ligne_budgetaire_id);
                     setDfObjet(df.objet); setDfMontant(String(df.montant_demande)); setDfDemandeur(df.demandeur);
-                    setDfBenef(df.beneficiaire_paiement); setDfUrgence(df.urgence)
+                    setDfBenef(df.beneficiaire_paiement); setDfBenefId(df.beneficiaire_id || ''); setDfUrgence(df.urgence)
                   }}
                   title="Modifier"
                   className="text-primary"

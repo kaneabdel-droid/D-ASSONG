@@ -78,6 +78,8 @@ export function FinanceSycebnlView({
   const [invCat, setInvCat] = useState<Investissement['categorie']>('equipement_projet')
   const [invVal, setInvVal] = useState('')
   const [invDuree, setInvDuree] = useState('5')
+  const [invProjet, setInvProjet] = useState(db.projets[0]?.id || '')
+  const [invBenef, setInvBenef] = useState('')
 
   // Dons & Dotations form
   const [editDonId, setEditDonId] = useState<string | null>(null)
@@ -85,6 +87,8 @@ export function FinanceSycebnlView({
   const [donateur, setDonateur] = useState('')
   const [donVal, setDonVal] = useState('')
   const [donDesc, setDonDesc] = useState('')
+  const [donProjet, setDonProjet] = useState(db.projets[0]?.id || '')
+  const [donBenef, setDonBenef] = useState('')
 
   // Registre Donateurs form
   const [regNom, setRegNom] = useState('')
@@ -193,6 +197,8 @@ export function FinanceSycebnlView({
         i.id === editInvId
           ? {
               ...i,
+              projet_id: invProjet || i.projet_id,
+              beneficiaire_id: invBenef || undefined,
               code_immo: invCode.trim() || i.code_immo,
               designation: invDes.trim(),
               categorie: invCat,
@@ -202,12 +208,13 @@ export function FinanceSycebnlView({
           : i
       )
       onUpdate({ ...db, investissements: next }, 'MODIFICATION', 'investissement', invDes.trim())
-      setEditInvId(null); setInvCode(''); setInvDes(''); setInvVal('')
+      setEditInvId(null); setInvCode(''); setInvDes(''); setInvVal(''); setInvBenef('')
       return
     }
     const item: Investissement = {
       id: `inv-${Date.now()}`,
-      projet_id: db.projets[0]?.id || '',
+      projet_id: invProjet || db.projets[0]?.id || '',
+      beneficiaire_id: invBenef || undefined,
       code_immo: invCode.trim() || `IMM-${db.investissements.length + 1}`,
       designation: invDes.trim(),
       categorie: invCat,
@@ -231,6 +238,8 @@ export function FinanceSycebnlView({
         d.id === editDonId
           ? {
               ...d,
+              projet_id: donProjet || d.projet_id,
+              beneficiaire_id: donBenef || undefined,
               type_apport: donType,
               donateur: donateur.trim(),
               valeur_estimee: Number(donVal || 0),
@@ -239,12 +248,13 @@ export function FinanceSycebnlView({
           : d
       )
       onUpdate({ ...db, dotations_dons: next }, 'MODIFICATION', 'dotation_don', `${donateur.trim()} (${fmt(Number(donVal || 0))})`)
-      setEditDonId(null); setDonateur(''); setDonVal(''); setDonDesc('')
+      setEditDonId(null); setDonateur(''); setDonVal(''); setDonDesc(''); setDonBenef('')
       return
     }
     const item: DotationDon = {
       id: `don-${Date.now()}`,
-      projet_id: db.projets[0]?.id || '',
+      projet_id: donProjet || db.projets[0]?.id || '',
+      beneficiaire_id: donBenef || undefined,
       type_apport: donType,
       donateur: donateur.trim(),
       date_reception: new Date().toISOString().slice(0, 10),
@@ -1104,6 +1114,13 @@ export function FinanceSycebnlView({
             </select>
             <input type="number" value={invVal} onChange={(e) => setInvVal(e.target.value)} placeholder="Valeur d’origine" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input type="number" value={invDuree} onChange={(e) => setInvDuree(e.target.value)} placeholder="Durée amort. (ans)" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <select value={invProjet} onChange={(e) => setInvProjet(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+              {db.projets.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom}</option>)}
+            </select>
+            <select value={invBenef} onChange={(e) => setInvBenef(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2">
+              <option value="">Destinataire : Entité (Siège / Projet)</option>
+              {db.beneficiaires.map((b) => <option key={b.id} value={b.id}>Bénéficiaire : {b.code} — {b.nom_complet}</option>)}
+            </select>
             <div className="flex gap-2">
               <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
                 <Plus className="h-4 w-4" /> {editInvId ? 'Modifier' : 'Enregistrer'}
@@ -1127,6 +1144,7 @@ export function FinanceSycebnlView({
               <tr>
                 <th className="px-4 py-3">Code</th>
                 <th className="px-4 py-3">Désignation</th>
+                <th className="px-4 py-3">Destinataire / Projet</th>
                 <th className="px-4 py-3">Catégorie</th>
                 <th className="px-4 py-3 text-right">Valeur d’origine</th>
                 <th className="px-4 py-3 text-right">Amort. cumulé</th>
@@ -1135,10 +1153,17 @@ export function FinanceSycebnlView({
               </tr>
             </thead>
             <tbody className="divide-y divide-surface-border">
-              {db.investissements.map((i) => (
+              {db.investissements.map((i) => {
+                const ben = db.beneficiaires.find((b) => b.id === i.beneficiaire_id)
+                const pr = db.projets.find((p) => p.id === i.projet_id)
+                return (
                 <tr key={i.id}>
                   <td className="px-4 py-3 font-mono text-primary font-semibold">{i.code_immo}</td>
                   <td className="px-4 py-3 font-medium">{i.designation}</td>
+                  <td className="px-4 py-3 text-xs">
+                    <span className="font-medium">{ben ? `${ben.code} — ${ben.nom_complet}` : 'Entité (Siège)'}</span>
+                    {pr && <span className="block text-foreground-muted">{pr.code}</span>}
+                  </td>
                   <td className="px-4 py-3">{i.categorie}</td>
                   <td className="px-4 py-3 text-right">{fmt(i.valeur_origine)}</td>
                   <td className="px-4 py-3 text-right">{fmt(i.amortissement_cumule)}</td>
@@ -1154,6 +1179,8 @@ export function FinanceSycebnlView({
                           setInvCat(i.categorie)
                           setInvVal(String(i.valeur_origine))
                           setInvDuree(String(i.duree_amortissement_ans))
+                          setInvProjet(i.projet_id)
+                          setInvBenef(i.beneficiaire_id || '')
                         }}
                         title="Modifier"
                         className="text-primary hover:opacity-80"
@@ -1166,7 +1193,7 @@ export function FinanceSycebnlView({
                     </div>
                   </td>
                 </tr>
-              ))}
+              )})}
             </tbody>
           </table>
         </div>
@@ -1258,6 +1285,13 @@ export function FinanceSycebnlView({
           <input value={donateur} onChange={(e) => setDonateur(e.target.value)} placeholder="Donateur / Mécène *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input type="number" value={donVal} onChange={(e) => setDonVal(e.target.value)} placeholder="Valeur estimée (FCFA) *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
           <input value={donDesc} onChange={(e) => setDonDesc(e.target.value)} placeholder="Description / Affectation" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+          <select value={donProjet} onChange={(e) => setDonProjet(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+            {db.projets.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom}</option>)}
+          </select>
+          <select value={donBenef} onChange={(e) => setDonBenef(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2">
+            <option value="">Destinataire : Entité / Fonds associatifs</option>
+            {db.beneficiaires.map((b) => <option key={b.id} value={b.id}>Bénéficiaire : {b.code} — {b.nom_complet}</option>)}
+          </select>
           <div className="flex gap-2">
             <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
               <Plus className="h-4 w-4" /> {editDonId ? 'Modifier' : 'Enregistrer'}
@@ -1282,17 +1316,25 @@ export function FinanceSycebnlView({
               <th className="px-4 py-3">Reçu N°</th>
               <th className="px-4 py-3">Type</th>
               <th className="px-4 py-3">Donateur</th>
+              <th className="px-4 py-3">Destinataire / Projet</th>
               <th className="px-4 py-3">Description</th>
               <th className="px-4 py-3 text-right">Valeur</th>
               <th className="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-surface-border">
-            {db.dotations_dons.map((d) => (
+            {db.dotations_dons.map((d) => {
+              const ben = db.beneficiaires.find((b) => b.id === d.beneficiaire_id)
+              const pr = db.projets.find((p) => p.id === d.projet_id)
+              return (
               <tr key={d.id}>
                 <td className="px-4 py-3 font-mono font-semibold text-primary">{d.recu_fiscal_numero}</td>
                 <td className="px-4 py-3">{d.type_apport}</td>
                 <td className="px-4 py-3 font-medium">{d.donateur}</td>
+                <td className="px-4 py-3 text-xs">
+                  <span className="font-medium">{ben ? `${ben.code} — ${ben.nom_complet}` : 'Entité'}</span>
+                  {pr && <span className="block text-foreground-muted">{pr.code}</span>}
+                </td>
                 <td className="px-4 py-3">{d.description}</td>
                 <td className="px-4 py-3 text-right font-bold text-success">{fmt(d.valeur_estimee)}</td>
                 <td className="px-4 py-3 text-right">
@@ -1305,6 +1347,8 @@ export function FinanceSycebnlView({
                         setDonateur(d.donateur)
                         setDonVal(String(d.valeur_estimee))
                         setDonDesc(d.description)
+                        setDonProjet(d.projet_id)
+                        setDonBenef(d.beneficiaire_id || '')
                       }}
                       title="Modifier"
                       className="text-primary hover:opacity-80"
@@ -1317,7 +1361,7 @@ export function FinanceSycebnlView({
                   </div>
                 </td>
               </tr>
-            ))}
+            )})}
           </tbody>
         </table>
       </div>

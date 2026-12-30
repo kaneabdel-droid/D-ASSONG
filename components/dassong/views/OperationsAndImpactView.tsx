@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { Download, Paperclip, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
-import type { Activite, Beneficiaire, DAssongDatabase } from '@/lib/types'
-import { calculerDotationsEntiteEtBeneficiaires, exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
+import type { Activite, AttributionBeneficiaire, Beneficiaire, DAssongDatabase } from '@/lib/types'
+import { calculerDotationsEntiteEtBeneficiaires, construireRegistreQuiRecoitQuoi, exporterRapportActivitesEtFinancierPDF } from '@/lib/reports-pdf'
 import { formatMontantEspace } from '@/lib/format'
 import { calculerTrancheAge, imprimerListeActivitesPDF, imprimerListeBeneficiairesPDF } from '@/lib/documents-pdf'
 
@@ -31,6 +31,16 @@ export function OperationsAndImpactView({
   const [actListeType, setActListeType] = useState<'pdf' | 'png' | undefined>(undefined)
   const [actListeData, setActListeData] = useState('')
   const [actListeErr, setActListeErr] = useState<string | null>(null)
+  const [actBenefId, setActBenefId] = useState('')
+
+  // Attributions directes (Qui reçoit Quoi · Combien · Quand)
+  const [attBenId, setAttBenId] = useState(db.beneficiaires[0]?.id || '')
+  const [attProjId, setAttProjId] = useState(db.projets[0]?.id || '')
+  const [attCat, setAttCat] = useState<AttributionBeneficiaire['categorie']>('fonds_roulement')
+  const [attLibelle, setAttLibelle] = useState('')
+  const [attQte, setAttQte] = useState('1')
+  const [attMontant, setAttMontant] = useState('')
+  const [attDate, setAttDate] = useState(new Date().toISOString().slice(0, 10))
 
   const handleListeParticipantsFile = async (file: File | undefined) => {
     if (!file) return
@@ -112,6 +122,7 @@ export function OperationsAndImpactView({
                 ...(actListeData
                   ? { liste_participants_nom: actListeNom, liste_participants_type: actListeType, liste_participants_data: actListeData }
                   : {}),
+                beneficiaire_ids: actBenefId ? [actBenefId] : a.beneficiaire_ids,
               }
               : a
           ),
@@ -141,11 +152,12 @@ export function OperationsAndImpactView({
         ...(actListeData
           ? { liste_participants_nom: actListeNom, liste_participants_type: actListeType, liste_participants_data: actListeData }
           : {}),
+        ...(actBenefId ? { beneficiaire_ids: [actBenefId] } : {}),
       }
       onUpdate({ ...db, activites: [item, ...db.activites] }, 'CREATION', 'activite', `${item.type_activite} — ${item.titre}`)
     }
     setActTitre(''); setActLieu(''); setActFormateur(''); setActBudget(''); setActPrevus(''); setActReels('')
-    setActListeNom(''); setActListeType(undefined); setActListeData(''); setActListeErr(null)
+    setActListeNom(''); setActListeType(undefined); setActListeData(''); setActListeErr(null); setActBenefId('')
   }
 
   const saveBeneficiaire = (e: React.FormEvent) => {
@@ -222,6 +234,10 @@ export function OperationsAndImpactView({
             <input type="number" value={actBudget} onChange={(e) => setActBudget(e.target.value)} placeholder="Budget" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input type="number" value={actPrevus} onChange={(e) => setActPrevus(e.target.value)} placeholder="Participants prévus" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
             <input type="number" value={actReels} onChange={(e) => setActReels(e.target.value)} placeholder="Participants réels" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+            <select value={actBenefId} onChange={(e) => setActBenefId(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+              <option value="">Bénéficiaire principal (optionnel)</option>
+              {db.beneficiaires.map((b) => <option key={b.id} value={b.id}>{b.code} — {b.nom_complet}</option>)}
+            </select>
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-primary/50 bg-accent-clair/20 px-3 py-2 text-xs font-medium text-primary hover:bg-accent-clair/40 sm:col-span-2">
               <Paperclip className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{actListeNom ? `Joint : ${actListeNom}` : 'Joindre liste participants (PDF/PNG réduit)'}</span>
@@ -314,6 +330,30 @@ export function OperationsAndImpactView({
   }
 
   if (mode === 'beneficiaires') {
+    const registre = construireRegistreQuiRecoitQuoi(db)
+    const addAttribution = (e: React.FormEvent) => {
+      e.preventDefault()
+      if (!attBenId || !attLibelle.trim()) return
+      const item: AttributionBeneficiaire = {
+        id: `att-${Date.now()}`,
+        date_attribution: attDate || new Date().toISOString().slice(0, 10),
+        beneficiaire_id: attBenId,
+        projet_id: attProjId || db.projets[0]?.id || '',
+        categorie: attCat,
+        libelle: attLibelle.trim(),
+        quantite: Number(attQte || 1),
+        montant: Number(attMontant || 0),
+        reference: `ATT-${(db.attributions?.length || 0) + 1}`,
+      }
+      onUpdate(
+        { ...db, attributions: [item, ...(db.attributions || [])] },
+        'ATTRIBUTION',
+        'beneficiaire',
+        `${item.libelle} (${fmt(item.montant)})`
+      )
+      setAttLibelle(''); setAttMontant(''); setAttQte('1')
+    }
+
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -399,6 +439,66 @@ export function OperationsAndImpactView({
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Registre Qui reçoit Quoi · Combien · Quand */}
+        <div className="rounded-xl border border-primary/25 bg-surface p-5 space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-primary">Suivi des Attributions — Qui reçoit Quoi · Combien · Quand</h2>
+            <p className="text-xs text-foreground-muted">
+              Liaison consolidée entre destinataires/bénéficiaires et Investissements, Fonds de roulement, Dons, Demandes de fonds & Activités.
+            </p>
+          </div>
+          <form onSubmit={addAttribution} className="grid gap-3 sm:grid-cols-6">
+            <input type="date" value={attDate} onChange={(e) => setAttDate(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-xs" />
+            <select value={attBenId} onChange={(e) => setAttBenId(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-xs">
+              {db.beneficiaires.map((b) => <option key={b.id} value={b.id}>{b.code} — {b.nom_complet}</option>)}
+            </select>
+            <select value={attProjId} onChange={(e) => setAttProjId(e.target.value)} className="rounded-lg border border-surface-border px-3 py-2 text-xs">
+              {db.projets.map((p) => <option key={p.id} value={p.id}>{p.code} — {p.nom}</option>)}
+            </select>
+            <select value={attCat} onChange={(e) => setAttCat(e.target.value as AttributionBeneficiaire['categorie'])} className="rounded-lg border border-surface-border px-3 py-2 text-xs">
+              <option value="fonds_roulement">Fonds de roulement</option>
+              <option value="investissement">Investissement / Équipement</option>
+              <option value="don">Don / Kit</option>
+              <option value="activite">Activité / Coaching</option>
+              <option value="autre">Autre appui</option>
+            </select>
+            <input value={attLibelle} onChange={(e) => setAttLibelle(e.target.value)} placeholder="Quoi ? (objet/kit) *" required className="rounded-lg border border-surface-border px-3 py-2 text-xs" />
+            <div className="flex gap-2">
+              <input type="number" value={attMontant} onChange={(e) => setAttMontant(e.target.value)} placeholder="Combien ?" required className="w-full rounded-lg border border-surface-border px-3 py-2 text-xs" />
+              <button className="inline-flex items-center justify-center rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover">
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </form>
+
+          <div className="overflow-x-auto rounded-lg border border-surface-border">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-surface-border bg-sidebar uppercase text-foreground-muted">
+                <tr>
+                  <th className="px-3 py-2">Quand (Date)</th>
+                  <th className="px-3 py-2">Qui (Destinataire)</th>
+                  <th className="px-3 py-2">Prog. / Projet</th>
+                  <th className="px-3 py-2">Nature</th>
+                  <th className="px-3 py-2">Quoi (Libellé)</th>
+                  <th className="px-3 py-2 text-right">Combien (Montant)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border">
+                {registre.map((r, idx) => (
+                  <tr key={idx}>
+                    <td className="px-3 py-2">{r.date}</td>
+                    <td className="px-3 py-2 font-medium">{r.destinataire} <span className="ml-1 rounded bg-sidebar px-1.5 py-0.5 text-[10px] text-foreground-muted">{r.typeDestinataire}</span></td>
+                    <td className="px-3 py-2 font-mono">{r.programme} / {r.projet}</td>
+                    <td className="px-3 py-2">{r.categorie}</td>
+                    <td className="px-3 py-2">{r.libelle}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmt(r.montant)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     )
@@ -558,6 +658,35 @@ export function OperationsAndImpactView({
                 </tr>
               )
             })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Qui reçoit Quoi · Combien · Quand */}
+      <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface p-5 space-y-3">
+        <h2 className="font-bold text-primary">Traçabilité des Allocations — Qui reçoit Quoi · Combien · Quand</h2>
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-surface-border bg-sidebar uppercase text-foreground-muted">
+            <tr>
+              <th className="px-3 py-2">Quand</th>
+              <th className="px-3 py-2">Qui (Destinataire)</th>
+              <th className="px-3 py-2">Prog. / Projet</th>
+              <th className="px-3 py-2">Nature</th>
+              <th className="px-3 py-2">Quoi</th>
+              <th className="px-3 py-2 text-right">Combien</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-surface-border">
+            {construireRegistreQuiRecoitQuoi(db).slice(0, 30).map((r, idx) => (
+              <tr key={idx}>
+                <td className="px-3 py-2">{r.date}</td>
+                <td className="px-3 py-2 font-medium">{r.destinataire}</td>
+                <td className="px-3 py-2 font-mono">{r.programme} / {r.projet}</td>
+                <td className="px-3 py-2">{r.categorie}</td>
+                <td className="px-3 py-2">{r.libelle}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmt(r.montant)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

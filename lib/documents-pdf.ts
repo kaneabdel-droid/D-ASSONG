@@ -2,7 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { formatMontantEspace, formatNombreEspace } from './format'
 import { REGLES_PAIE_ONG } from './rh-sycebnl'
-import { calculerDotationsEntiteEtBeneficiaires } from './reports-pdf'
+import { calculerDotationsEntiteEtBeneficiaires, construireRegistreQuiRecoitQuoi } from './reports-pdf'
 import type { BalanceGenerale } from './sycebnl'
 import type {
   Adherent,
@@ -288,7 +288,24 @@ export function imprimerRapportBeneficiairePDF(db: DAssongDatabase) {
     }),
   })
 
-  // 5. Liste détaillée avec Programme & Projet
+  // 5. Qui reçoit Quoi · Combien · Quand
+  const registre = construireRegistreQuiRecoitQuoi(db)
+  const yReg = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
+  autoTable(doc, {
+    startY: yReg,
+    head: [['QUI REÇOIT QUOI · COMBIEN · QUAND', 'Destinataire', 'Prog./Proj.', 'Catégorie', 'Libellé', 'Montant']],
+    styles: { fontSize: 7 },
+    body: registre.slice(0, 40).map((r) => [
+      r.date,
+      r.destinataire,
+      `${r.programme} / ${r.projet}`,
+      r.categorie,
+      r.libelle,
+      fmt(r.montant),
+    ]),
+  })
+
+  // 6. Liste détaillée avec Programme & Projet
   const yTr = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
   autoTable(doc, {
     startY: yTr,

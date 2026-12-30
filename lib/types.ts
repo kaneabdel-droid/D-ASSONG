@@ -95,6 +95,7 @@ export interface DemandeFonds {
   montant_demande: number
   demandeur: string
   beneficiaire_paiement: string
+  beneficiaire_id?: string
   date_demande: string
   urgence: 'normale' | 'urgente' | 'critique'
   statut: 'brouillon' | 'soumise' | 'validee_technique' | 'approuvee_finance' | 'decaissee' | 'rejetee'
@@ -144,6 +145,7 @@ export interface EcritureComptable {
 export interface Investissement {
   id: string
   projet_id: string
+  beneficiaire_id?: string
   code_immo: string
   designation: string
   categorie: 'terrain' | 'batiment' | 'materiel_transport' | 'materiel_informatique' | 'mobilier' | 'equipement_projet'
@@ -160,6 +162,7 @@ export interface DotationDon {
   id: string
   projet_id: string
   partenaire_id?: string
+  beneficiaire_id?: string
   type_apport: 'don_numeraire' | 'don_nature' | 'dotation_fonds_associatif' | 'subvention_equipement' | 'mecenat_competence'
   donateur: string
   date_reception: string
@@ -188,6 +191,7 @@ export interface Activite {
   liste_participants_nom?: string
   liste_participants_type?: 'pdf' | 'png'
   liste_participants_data?: string
+  beneficiaire_ids?: string[]
 }
 
 export interface Beneficiaire {
@@ -370,6 +374,18 @@ export interface LigneBilanOuverture {
   montant_net: number
 }
 
+export interface AttributionBeneficiaire {
+  id: string
+  date_attribution: string
+  beneficiaire_id: string
+  projet_id: string
+  categorie: 'investissement' | 'fonds_roulement' | 'don' | 'activite' | 'autre'
+  libelle: string
+  quantite: number
+  montant: number
+  reference?: string
+}
+
 export interface DAssongDatabase {
   version: number
   organisation: OrganisationConfig
@@ -388,6 +404,7 @@ export interface DAssongDatabase {
   dotations_dons: DotationDon[]
   activites: Activite[]
   beneficiaires: Beneficiaire[]
+  attributions?: AttributionBeneficiaire[]
   personnel: PersonnelMembre[]
   stocks: ArticleStock[]
   creances_dettes: CreanceDette[]

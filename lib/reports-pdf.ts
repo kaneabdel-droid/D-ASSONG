@@ -91,6 +91,135 @@ export function calculerDotationsEntiteEtBeneficiaires(
   }
 }
 
+export interface LigneQuiRecoitQuoi {
+  date: string
+  destinataire: string
+  typeDestinataire: 'Bénéficiaire' | 'Entité / Tiers'
+  programme: string
+  projet: string
+  categorie: string
+  libelle: string
+  montant: number
+  reference: string
+}
+
+export function construireRegistreQuiRecoitQuoi(db: DAssongDatabase): LigneQuiRecoitQuoi[] {
+  const rows: LigneQuiRecoitQuoi[] = []
+  const getProjProg = (projetId?: string) => {
+    const pr = db.projets.find((p) => p.id === projetId)
+    const pg = db.programmes.find((g) => g.id === pr?.programme_id)
+    return { projet: pr ? `${pr.code}` : 'Siège', programme: pg ? `${pg.code}` : '—' }
+  }
+  const getBenLabel = (benId?: string, fallback?: string): { label: string; type: 'Bénéficiaire' | 'Entité / Tiers' } => {
+    if (benId) {
+      const b = db.beneficiaires.find((x) => x.id === benId)
+      if (b) return { label: `${b.code} — ${b.nom_complet}`, type: 'Bénéficiaire' }
+    }
+    return { label: fallback || 'Entité (Siège)', type: 'Entité / Tiers' }
+  }
+
+  for (const att of db.attributions || []) {
+    const { projet, programme } = getProjProg(att.projet_id)
+    const ben = getBenLabel(att.beneficiaire_id)
+    rows.push({
+      date: att.date_attribution,
+      destinataire: ben.label,
+      typeDestinataire: ben.type,
+      programme,
+      projet,
+      categorie: att.categorie.replace('_', ' '),
+      libelle: att.quantite > 1 ? `${att.libelle} (x${att.quantite})` : att.libelle,
+      montant: att.montant,
+      reference: att.reference || 'ATTR',
+    })
+  }
+
+  for (const inv of db.investissements) {
+    const { projet, programme } = getProjProg(inv.projet_id)
+    const ben = getBenLabel(inv.beneficiaire_id, inv.localisation || 'Entité (Siège)')
+    rows.push({
+      date: inv.date_acquisition,
+      destinataire: ben.label,
+      typeDestinataire: ben.type,
+      programme,
+      projet,
+      categorie: 'Investissement',
+      libelle: inv.designation,
+      montant: inv.valeur_origine,
+      reference: inv.code_immo,
+    })
+  }
+
+  for (const don of db.dotations_dons) {
+    const { projet, programme } = getProjProg(don.projet_id)
+    const ben = getBenLabel(don.beneficiaire_id, don.affectation || 'Entité')
+    rows.push({
+      date: don.date_reception,
+      destinataire: ben.label,
+      typeDestinataire: ben.type,
+      programme,
+      projet,
+      categorie: 'Don / Dotation',
+      libelle: `${don.description || don.type_apport} (de ${don.donateur})`,
+      montant: don.valeur_estimee,
+      reference: don.recu_fiscal_numero,
+    })
+  }
+
+  for (const df of db.demandes_fonds.filter((d) => d.statut === 'decaissee' || d.statut === 'approuvee_finance')) {
+    const { projet, programme } = getProjProg(df.projet_id)
+    const ben = getBenLabel(df.beneficiaire_id, df.beneficiaire_paiement)
+    rows.push({
+      date: df.date_demande,
+      destinataire: ben.label,
+      typeDestinataire: ben.type,
+      programme,
+      projet,
+      categorie: 'Fonds / Décaissement',
+      libelle: df.objet,
+      montant: df.montant_demande,
+      reference: df.reference,
+    })
+  }
+
+  for (const act of db.activites) {
+    const mt = act.cout_reel || act.budget_alloue
+    if (mt <= 0 && (!act.beneficiaire_ids || act.beneficiaire_ids.length === 0)) continue
+    const { projet, programme } = getProjProg(act.projet_id)
+    if (act.beneficiaire_ids && act.beneficiaire_ids.length > 0) {
+      const part = mt / act.beneficiaire_ids.length
+      for (const bid of act.beneficiaire_ids) {
+        const ben = getBenLabel(bid)
+        rows.push({
+          date: act.date_debut,
+          destinataire: ben.label,
+          typeDestinataire: ben.type,
+          programme,
+          projet,
+          categorie: `Activité (${act.type_activite})`,
+          libelle: act.titre,
+          montant: Math.round(part),
+          reference: act.code,
+        })
+      }
+    } else {
+      rows.push({
+        date: act.date_debut,
+        destinataire: `${act.nb_participants_reels || act.nb_participants_prevus} participant(s) (${projet})`,
+        typeDestinataire: 'Bénéficiaire',
+        programme,
+        projet,
+        categorie: `Activité (${act.type_activite})`,
+        libelle: act.titre,
+        montant: mt,
+        reference: act.code,
+      })
+    }
+  }
+
+  return rows.sort((a, b) => b.date.localeCompare(a.date))
+}
+
 export function exporterRapportActivitesEtFinancierPDF(db: DAssongDatabase) {
   const doc = new jsPDF()
   const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
@@ -226,6 +355,23 @@ export function exporterRapportActivitesEtFinancierPDF(db: DAssongDatabase) {
         fmtPct(d.totalGlobal, glob.totalGlobal),
       ]
     }),
+  })
+
+  // Qui reçoit Quoi · Combien · Quand
+  const registre = construireRegistreQuiRecoitQuoi(db)
+  const yReg = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+  autoTable(doc, {
+    startY: yReg,
+    head: [['QUI REÇOIT QUOI · COMBIEN · QUAND', 'Destinataire', 'Prog./Proj.', 'Nature', 'Libellé', 'Montant']],
+    styles: { fontSize: 7 },
+    body: registre.slice(0, 40).map((r) => [
+      r.date,
+      `${r.destinataire} (${r.typeDestinataire})`,
+      `${r.programme} / ${r.projet}`,
+      r.categorie,
+      r.libelle,
+      fmt(r.montant),
+    ]),
   })
 
   doc.save(`rapport-activites-financier-${db.organisation.sigle || 'd-assong'}.pdf`)
