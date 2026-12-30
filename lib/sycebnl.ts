@@ -2,7 +2,18 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { REFERENTIELS_ONG, type ReferentielOngCode } from './referentiels-ong'
 import { formatMontantEspace, formatNombreEspace } from './format'
-import type { DotationDon, LigneBudgetaire, OrganisationConfig, Projet } from './types'
+import type {
+  Adherent,
+  CompteTresorerie,
+  Cotisation,
+  CreanceDette,
+  DotationDon,
+  LigneBilanOuverture,
+  LigneBudgetaire,
+  OrganisationConfig,
+  PersonnelMembre,
+  Projet,
+} from './types'
 
 export type RegimeSycebnl = 'normal' | 'smt'
 
@@ -64,11 +75,118 @@ export interface EtatsSycebnlNormal {
     tresorerieCloture: number
   }
   notesAnnexes: {
+    methodeEtPrincipes: string[]
     subventions: { ref: string; intitule: string; accorde: number; recu: number; reste: number; statut: string }[]
-    immobilisations: { code: string; designation: string; brut: number; amort: number; vnc: number }[]
-    dons: { recu: string; type: string; donateur: string; valeur: number }[]
+    immobilisations: { code: string; designation: string; categorie: string; brut: number; amort: number; vnc: number }[]
+    dons: { recu: string; type: string; donateur: string; valeur: number; affectation: string }[]
+    creancesDettes: { type: string; tiers: string; objet: string; echeance: string; total: number; regle: number; reste: number; statut: string }[]
+    tresorerie: { code: string; intitule: string; type: string; initial: number; actuel: number }[]
+    rhEtAdherents: { effectif: number; masseSalariale: number; nbAdherents: number; cotisationsDues: number; cotisationsPayees: number }
     suiviBudgetaire: { code: string; projet: string; prevu: number; decaisse: number; disponible: number; taux: number }[]
   }
+}
+
+export interface LigneBalance {
+  compte: string
+  libelle: string
+  ouvertureDebit: number
+  ouvertureCredit: number
+  mvtDebit: number
+  mvtCredit: number
+  clotureDebit: number
+  clotureCredit: number
+}
+
+export interface BalanceGenerale {
+  lignes: LigneBalance[]
+  totaux: {
+    ouvertureDebit: number
+    ouvertureCredit: number
+    mvtDebit: number
+    mvtCredit: number
+    clotureDebit: number
+    clotureCredit: number
+  }
+  equilibree: boolean
+}
+
+export function calculerBalanceGenerale(
+  ecritures: EcritureInput[],
+  bilanOuverture: LigneBilanOuverture[] = []
+): BalanceGenerale {
+  const map = new Map<string, LigneBalance>()
+  const getOrCreate = (compte: string, libelle: string): LigneBalance => {
+    const key = compte.trim() || '000'
+    let row = map.get(key)
+    if (!row) {
+      row = {
+        compte: key,
+        libelle: libelle || `Compte ${key}`,
+        ouvertureDebit: 0,
+        ouvertureCredit: 0,
+        mvtDebit: 0,
+        mvtCredit: 0,
+        clotureDebit: 0,
+        clotureCredit: 0,
+      }
+      map.set(key, row)
+    } else if (!row.libelle && libelle) {
+      row.libelle = libelle
+    }
+    return row
+  }
+
+  const hasAn = ecritures.some((e) => e.journal === 'AN')
+  if (!hasAn && bilanOuverture.length > 0) {
+    for (const b of bilanOuverture) {
+      const row = getOrCreate(b.compte, b.libelle)
+      if (b.cote === 'actif') {
+        row.ouvertureDebit += Number(b.montant_net || 0)
+      } else {
+        row.ouvertureCredit += Number(b.montant_net || 0)
+      }
+    }
+  }
+
+  for (const e of ecritures) {
+    const row = getOrCreate(e.compte_sycebnl, e.libelle_compte)
+    if (e.journal === 'AN') {
+      row.ouvertureDebit += Number(e.debit || 0)
+      row.ouvertureCredit += Number(e.credit || 0)
+    } else {
+      row.mvtDebit += Number(e.debit || 0)
+      row.mvtCredit += Number(e.credit || 0)
+    }
+  }
+
+  const lignes = Array.from(map.values())
+    .map((r) => {
+      const net = r.ouvertureDebit - r.ouvertureCredit + (r.mvtDebit - r.mvtCredit)
+      return {
+        ...r,
+        clotureDebit: net > 0 ? net : 0,
+        clotureCredit: net < 0 ? -net : 0,
+      }
+    })
+    .sort((a, b) => a.compte.localeCompare(b.compte))
+
+  const totaux = lignes.reduce(
+    (acc, r) => ({
+      ouvertureDebit: acc.ouvertureDebit + r.ouvertureDebit,
+      ouvertureCredit: acc.ouvertureCredit + r.ouvertureCredit,
+      mvtDebit: acc.mvtDebit + r.mvtDebit,
+      mvtCredit: acc.mvtCredit + r.mvtCredit,
+      clotureDebit: acc.clotureDebit + r.clotureDebit,
+      clotureCredit: acc.clotureCredit + r.clotureCredit,
+    }),
+    { ouvertureDebit: 0, ouvertureCredit: 0, mvtDebit: 0, mvtCredit: 0, clotureDebit: 0, clotureCredit: 0 }
+  )
+
+  const equilibree =
+    Math.abs(totaux.clotureDebit - totaux.clotureCredit) < 1 &&
+    Math.abs(totaux.mvtDebit - totaux.mvtCredit) < 1
+
+  return { lignes, totaux, equilibree }
 }
 
 export interface EtatsSycebnlSmt {
@@ -102,6 +220,11 @@ export function calculerSycebnlNormal(params: {
   dons?: DotationDon[]
   projets?: Projet[]
   lignesBudgetaires?: LigneBudgetaire[]
+  creancesDettes?: CreanceDette[]
+  comptesTresorerie?: CompteTresorerie[]
+  personnel?: PersonnelMembre[]
+  adherents?: Adherent[]
+  cotisations?: Cotisation[]
   soldeTresorerieOuverture?: number
   soldeTresorerieActuel: number
 }): EtatsSycebnlNormal {
@@ -113,6 +236,11 @@ export function calculerSycebnlNormal(params: {
     dons = [],
     projets = [],
     lignesBudgetaires = [],
+    creancesDettes = [],
+    comptesTresorerie = [],
+    personnel = [],
+    adherents = [],
+    cotisations: cotisationsListe = [],
     soldeTresorerieOuverture = 0,
     soldeTresorerieActuel,
   } = params
@@ -205,6 +333,13 @@ export function calculerSycebnlNormal(params: {
       tresorerieCloture: tresorerieActif,
     },
     notesAnnexes: {
+      methodeEtPrincipes: [
+        `Exercice comptable : ${exercice} (durée 12 mois).`,
+        'Comptabilité d’engagement selon le référentiel EBNL applicable (SYCEBNL OHADA ou norme nationale retenue).',
+        'Les immobilisations sont évaluées au coût historique d’acquisition et amorties selon le mode linéaire.',
+        'Les subventions d’exploitation et dons sont rattachés à l’exercice de réception ou de réalisation des activités.',
+        'Les contributions volontaires en nature sont valorisées au coût estimé de remplacement et suivies en annexe.',
+      ],
       subventions: subventions.map((s) => ({
         ref: s.reference_convention,
         intitule: s.intitule,
@@ -216,6 +351,7 @@ export function calculerSycebnlNormal(params: {
       immobilisations: investissements.map((i) => ({
         code: i.code_immo,
         designation: i.designation,
+        categorie: i.categorie,
         brut: i.valeur_origine,
         amort: i.amortissement_cumule,
         vnc: Math.max(0, i.valeur_origine - i.amortissement_cumule),
@@ -225,7 +361,32 @@ export function calculerSycebnlNormal(params: {
         type: d.type_apport,
         donateur: d.donateur,
         valeur: d.valeur_estimee,
+        affectation: d.affectation,
       })),
+      creancesDettes: creancesDettes.map((cd) => ({
+        type: cd.type_ecriture === 'creance' ? 'Créance' : 'Dette',
+        tiers: cd.tiers,
+        objet: cd.objet,
+        echeance: cd.date_echeance,
+        total: cd.montant_total,
+        regle: cd.montant_regle,
+        reste: Math.max(0, cd.montant_total - cd.montant_regle),
+        statut: cd.statut,
+      })),
+      tresorerie: comptesTresorerie.map((c) => ({
+        code: c.code,
+        intitule: c.intitule,
+        type: c.type_compte,
+        initial: c.solde_initial,
+        actuel: c.solde_actuel,
+      })),
+      rhEtAdherents: {
+        effectif: personnel.filter((p) => p.statut === 'actif').length,
+        masseSalariale: personnel.filter((p) => p.statut === 'actif').reduce((s, p) => s + p.salaire_brut, 0),
+        nbAdherents: adherents.length,
+        cotisationsDues: cotisationsListe.reduce((s, c) => s + c.montant_du, 0),
+        cotisationsPayees: cotisationsListe.reduce((s, c) => s + c.montant_paye, 0),
+      },
       suiviBudgetaire: projets.map((p) => {
         const lignes = lignesBudgetaires.filter((l) => l.projet_id === p.id)
         const prevu = lignes.reduce((s, l) => s + l.montant_prevu, 0)
@@ -377,25 +538,68 @@ export function exporterLiasseSycebnlPDF(params: {
       ],
     })
 
-    // PAGE 5 : Notes Annexes
+    // PAGE 5 : Notes Annexes Complètes (Notes 1 à 8)
     doc.addPage()
     doc.setFontSize(12)
-    doc.text(`PAGE 5 — ${ref.titreAnnexe}`, 14, 18)
+    doc.text(`PAGE 5 — ${ref.titreAnnexe} (Notes 1 à 8)`, 14, 18)
+
     autoTable(doc, {
       startY: 24,
-      head: [['Convention', 'Subvention', 'Accordé', 'Encaissé', 'Reste à recevoir']],
+      head: [['Note 1 — Règles & Méthodes Comptables']],
+      body: normal.notesAnnexes.methodeEtPrincipes.map((m) => [m]),
+    })
+
+    const yImm = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+    autoTable(doc, {
+      startY: yImm,
+      head: [['Note 2 — Code', 'Immobilisation', 'Catégorie', 'Brut', 'Amort. cumulé', 'VNC']],
+      body: normal.notesAnnexes.immobilisations.map((i) => [i.code, i.designation, i.categorie, fmt(i.brut), fmt(i.amort), fmt(i.vnc)]),
+    })
+
+    const ySub = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+    autoTable(doc, {
+      startY: ySub,
+      head: [['Note 3 — Convention', 'Subvention', 'Accordé', 'Encaissé', 'Reste à recevoir']],
       body: normal.notesAnnexes.subventions.map((s) => [s.ref, s.intitule, fmt(s.accorde), fmt(s.recu), fmt(s.reste)]),
     })
-    const y1 = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+
+    const yDon = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
     autoTable(doc, {
-      startY: y1,
-      head: [['Code', 'Immobilisation', 'Brut', 'Amort. cumulé', 'VNC']],
-      body: normal.notesAnnexes.immobilisations.map((i) => [i.code, i.designation, fmt(i.brut), fmt(i.amort), fmt(i.vnc)]),
+      startY: yDon,
+      head: [['Note 4 — Reçu', 'Type apport', 'Donateur', 'Affectation', 'Valeur']],
+      body: normal.notesAnnexes.dons.map((d) => [d.recu, d.type, d.donateur, d.affectation, fmt(d.valeur)]),
     })
-    const y2 = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+
+    const yCd = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
     autoTable(doc, {
-      startY: y2,
-      head: [['Projet', 'Budget prévu', 'Décaissé', 'Disponible', 'Taux']],
+      startY: yCd,
+      head: [['Note 5 — Type', 'Tiers', 'Objet', 'Échéance', 'Total', 'Reste']],
+      body: normal.notesAnnexes.creancesDettes.map((c) => [c.type, c.tiers, c.objet, c.echeance, fmt(c.total), fmt(c.reste)]),
+    })
+
+    const yTr = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+    autoTable(doc, {
+      startY: yTr,
+      head: [['Note 6 — Compte', 'Intitulé Trésorerie', 'Type', 'Solde ouverture', 'Solde clôture']],
+      body: normal.notesAnnexes.tresorerie.map((t) => [t.code, t.intitule, t.type, fmt(t.initial), fmt(t.actuel)]),
+    })
+
+    const yRh = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+    autoTable(doc, {
+      startY: yRh,
+      head: [['Note 7 — Effectifs, RH & Adhérents', 'Valeur']],
+      body: [
+        ['Effectif salarié actif', `${normal.notesAnnexes.rhEtAdherents.effectif} collaborateur(s)`],
+        ['Masse salariale mensuelle', fmt(normal.notesAnnexes.rhEtAdherents.masseSalariale)],
+        ['Nombre d’adhérents inscrits', `${normal.notesAnnexes.rhEtAdherents.nbAdherents} membre(s)`],
+        ['Cotisations dues / encaissées', `${fmt(normal.notesAnnexes.rhEtAdherents.cotisationsDues)} / ${fmt(normal.notesAnnexes.rhEtAdherents.cotisationsPayees)}`],
+      ],
+    })
+
+    const yBud = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+    autoTable(doc, {
+      startY: yBud,
+      head: [['Note 8 — Projet', 'Budget prévu', 'Décaissé', 'Disponible', 'Taux']],
       body: normal.notesAnnexes.suiviBudgetaire.map((b) => [`${b.code} — ${b.projet}`, fmt(b.prevu), fmt(b.decaisse), fmt(b.disponible), `${b.taux}%`]),
     })
   } else if (smt) {

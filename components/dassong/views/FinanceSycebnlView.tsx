@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import { Download, Pencil, Plus, Printer, Trash2 } from 'lucide-react'
-import type { DAssongDatabase, Donateur, DotationDon, EcritureComptable, Investissement, MouvementTresorerie } from '@/lib/types'
-import { calculerSycebnlNormal, calculerSycebnlSmt, exporterLiasseSycebnlPDF, type RegimeSycebnl } from '@/lib/sycebnl'
+import type { DAssongDatabase, Donateur, DotationDon, EcritureComptable, Investissement, LigneBilanOuverture, MouvementTresorerie } from '@/lib/types'
+import { calculerBalanceGenerale, calculerSycebnlNormal, calculerSycebnlSmt, exporterLiasseSycebnlPDF, type RegimeSycebnl } from '@/lib/sycebnl'
 import { LISTE_REFERENTIELS_ONG, REFERENTIELS_ONG, type ReferentielOngCode } from '@/lib/referentiels-ong'
 import { exporterRapportTresoreriePDF } from '@/lib/reports-pdf'
-import { imprimerJournalComptablePDF, imprimerJournalTresoreriePDF, imprimerListeInvestissementsPDF } from '@/lib/documents-pdf'
+import { imprimerBalanceGeneralePDF, imprimerBilanOuverturePDF, imprimerJournalComptablePDF, imprimerJournalTresoreriePDF, imprimerListeInvestissementsPDF } from '@/lib/documents-pdf'
 import { formatMontantEspace } from '@/lib/format'
 
 export function FinanceSycebnlView({
@@ -48,11 +48,24 @@ export function FinanceSycebnlView({
   const [fMvFin, setFMvFin] = useState('')
   const [fMvQ, setFMvQ] = useState('')
 
-  // Filtres Journal comptable
+  // Filtres Journal comptable & sous-onglets
+  const [comptaTab, setComptaTab] = useState<'journaux' | 'bilan_ouverture' | 'balance'>('journaux')
   const [fEcJournal, setFEcJournal] = useState('ALL')
   const [fEcDebut, setFEcDebut] = useState('')
   const [fEcFin, setFEcFin] = useState('')
   const [fEcQ, setFEcQ] = useState('')
+
+  // Bilan d'ouverture form
+  const [editBoId, setEditBoId] = useState<string | null>(null)
+  const [boCote, setBoCote] = useState<'actif' | 'passif'>('actif')
+  const [boCompte, setBoCompte] = useState('')
+  const [boLibelle, setBoLibelle] = useState('')
+  const [boBrut, setBoBrut] = useState('')
+  const [boAmort, setBoAmort] = useState('')
+
+  // Filtres Balance des comptes
+  const [fBalClasse, setFBalClasse] = useState('ALL')
+  const [fBalQ, setFBalQ] = useState('')
 
   // Investissements form
   const [editInvId, setEditInvId] = useState<string | null>(null)
@@ -426,89 +439,353 @@ export function FinanceSycebnlView({
       }
       return true
     })
+
+    const bilanOuv = db.bilan_ouverture || []
+    const boActifs = bilanOuv.filter((l) => l.cote === 'actif')
+    const boPassifs = bilanOuv.filter((l) => l.cote === 'passif')
+    const totalBoActif = boActifs.reduce((s, l) => s + l.montant_net, 0)
+    const totalBoPassif = boPassifs.reduce((s, l) => s + l.montant_net, 0)
+
+    const saveBoLigne = (e: React.FormEvent) => {
+      e.preventDefault()
+      if (!boCompte.trim() || !boLibelle.trim()) return
+      const brut = Number(boBrut || 0)
+      const amort = boCote === 'actif' ? Number(boAmort || 0) : 0
+      const net = Math.max(0, brut - amort)
+      if (editBoId) {
+        const next = bilanOuv.map((l) =>
+          l.id === editBoId
+            ? { ...l, cote: boCote, compte: boCompte.trim(), libelle: boLibelle.trim(), montant_brut: brut, amort_provision: amort, montant_net: net }
+            : l
+        )
+        onUpdate({ ...db, bilan_ouverture: next }, 'MODIFICATION', 'bilan_ouverture', `${boCompte.trim()} — ${boLibelle.trim()}`)
+        setEditBoId(null)
+      } else {
+        const item: LigneBilanOuverture = {
+          id: `bo-${Date.now()}`,
+          cote: boCote,
+          compte: boCompte.trim(),
+          libelle: boLibelle.trim(),
+          montant_brut: brut,
+          amort_provision: amort,
+          montant_net: net,
+        }
+        onUpdate({ ...db, bilan_ouverture: [...bilanOuv, item] }, 'CREATION', 'bilan_ouverture', `${item.compte} — ${item.libelle}`)
+      }
+      setBoCompte(''); setBoLibelle(''); setBoBrut(''); setBoAmort('')
+    }
+
+    const genererAN = () => {
+      if (bilanOuv.length === 0) return
+      const dateOuv = `${db.organisation.exercice_courant}-01-01`
+      const anEntries: EcritureComptable[] = bilanOuv.map((l, idx) => ({
+        id: `an-${Date.now()}-${idx}`,
+        exercice: db.organisation.exercice_courant,
+        date_ecriture: dateOuv,
+        journal: 'AN',
+        numero_piece: `AN-${db.organisation.exercice_courant}-${idx + 1}`,
+        compte_sycebnl: l.compte,
+        libelle_compte: l.libelle,
+        libelle_ecriture: `Report à nouveau (${l.cote.toUpperCase()}) — ${l.libelle}`,
+        debit: l.cote === 'actif' ? l.montant_net : 0,
+        credit: l.cote === 'passif' ? l.montant_net : 0,
+      }))
+      const sansAn = db.ecritures_comptables.filter((e) => e.journal !== 'AN')
+      onUpdate({ ...db, ecritures_comptables: [...anEntries, ...sansAn] }, 'GENERATION', 'a_nouveaux', `${anEntries.length} écritures AN générées`)
+    }
+
+    const balance = calculerBalanceGenerale(db.ecritures_comptables, bilanOuv)
+    const balLignesFiltrees = balance.lignes.filter((r) => {
+      if (fBalClasse !== 'ALL' && !r.compte.startsWith(fBalClasse)) return false
+      if (fBalQ.trim()) {
+        const q = fBalQ.trim().toLowerCase()
+        if (!`${r.compte} ${r.libelle}`.toLowerCase().includes(q)) return false
+      }
+      return true
+    })
+
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold">Comptabilité SYCEBNL — Journaux & Écritures</h1>
-          <button
-            onClick={() => imprimerJournalComptablePDF(db, ecrituresFiltrees)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
-          >
-            <Printer className="h-4 w-4" /> Imprimer journal comptable (PDF)
-          </button>
-        </div>
-        <form onSubmit={addEcriture} className="rounded-xl border border-surface-border bg-surface p-4">
-          <div className="grid gap-3 sm:grid-cols-6">
-            <select value={ecJournal} onChange={(e) => setEcJournal(e.target.value as EcritureComptable['journal'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
-              <option value="BQ">BQ — Banque</option>
-              <option value="CA">CA — Caisse</option>
-              <option value="AC">AC — Achats</option>
-              <option value="VT">VT — Ressources/Dons</option>
-              <option value="OD">OD — Opérations Diverses</option>
-            </select>
-            <input value={ecCompte} onChange={(e) => setEcCompte(e.target.value)} placeholder="Compte (ex: 711, 601)" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-            <input value={ecLibCompte} onChange={(e) => setEcLibCompte(e.target.value)} placeholder="Libellé compte" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-            <input value={ecLibelle} onChange={(e) => setEcLibelle(e.target.value)} placeholder="Libellé écriture *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
-            <input type="number" value={ecDebit} onChange={(e) => setEcDebit(e.target.value)} placeholder="Débit" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-            <input type="number" value={ecCredit} onChange={(e) => setEcCredit(e.target.value)} placeholder="Crédit" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
-            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-              <Plus className="h-4 w-4" /> Passer l’écriture
-            </button>
-          </div>
-        </form>
-
-        <div className="rounded-xl border border-surface-border bg-surface p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Filtres du Journal Comptable ({ecrituresFiltrees.length} / {db.ecritures_comptables.length})</h2>
-            <button
-              type="button"
-              onClick={() => { setFEcJournal('ALL'); setFEcDebut(''); setFEcFin(''); setFEcQ('') }}
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              Réinitialiser les filtres
-            </button>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-4">
-            <select value={fEcJournal} onChange={(e) => setFEcJournal(e.target.value)} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
-              <option value="ALL">Tous les journaux</option>
-              <option value="BQ">BQ — Banque</option>
-              <option value="CA">CA — Caisse</option>
-              <option value="AC">AC — Achats</option>
-              <option value="VT">VT — Ressources/Dons</option>
-              <option value="OD">OD — Opérations Diverses</option>
-            </select>
-            <input type="date" value={fEcDebut} onChange={(e) => setFEcDebut(e.target.value)} title="Date début" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
-            <input type="date" value={fEcFin} onChange={(e) => setFEcFin(e.target.value)} title="Date fin" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
-            <input value={fEcQ} onChange={(e) => setFEcQ(e.target.value)} placeholder="Compte, libellé, pièce..." className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+          <h1 className="text-2xl font-bold">Comptabilité SYCEBNL — Journaux, Ouverture & Balance</h1>
+          <div className="inline-flex rounded-lg border border-surface-border bg-surface p-1 text-xs font-semibold">
+            {[
+              { id: 'journaux', label: 'Journaux & Écritures' },
+              { id: 'bilan_ouverture', label: 'Bilan d’Ouverture' },
+              { id: 'balance', label: 'Balance des Comptes' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setComptaTab(t.id as typeof comptaTab)}
+                className={`rounded-md px-3 py-1.5 ${comptaTab === t.id ? 'bg-primary text-primary-foreground' : 'text-foreground-muted'}`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-surface-border bg-sidebar text-xs uppercase text-foreground-muted">
-              <tr>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Journal</th>
-                <th className="px-4 py-3">Compte</th>
-                <th className="px-4 py-3">Libellé</th>
-                <th className="px-4 py-3 text-right">Débit</th>
-                <th className="px-4 py-3 text-right">Crédit</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-border">
-              {ecrituresFiltrees.map((e) => (
-                <tr key={e.id}>
-                  <td className="px-4 py-3">{e.date_ecriture}</td>
-                  <td className="px-4 py-3 font-mono font-semibold text-primary">{e.journal}</td>
-                  <td className="px-4 py-3 font-mono">{e.compte_sycebnl} · {e.libelle_compte}</td>
-                  <td className="px-4 py-3">{e.libelle_ecriture}</td>
-                  <td className="px-4 py-3 text-right">{e.debit ? fmt(e.debit) : '—'}</td>
-                  <td className="px-4 py-3 text-right">{e.credit ? fmt(e.credit) : '—'}</td>
-                </tr>
+        {comptaTab === 'journaux' && (
+          <>
+            <div className="flex justify-end">
+              <button
+                onClick={() => imprimerJournalComptablePDF(db, ecrituresFiltrees)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+              >
+                <Printer className="h-4 w-4" /> Imprimer journal comptable (PDF)
+              </button>
+            </div>
+            <form onSubmit={addEcriture} className="rounded-xl border border-surface-border bg-surface p-4">
+              <div className="grid gap-3 sm:grid-cols-6">
+                <select value={ecJournal} onChange={(e) => setEcJournal(e.target.value as EcritureComptable['journal'])} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+                  <option value="BQ">BQ — Banque</option>
+                  <option value="CA">CA — Caisse</option>
+                  <option value="AC">AC — Achats</option>
+                  <option value="VT">VT — Ressources/Dons</option>
+                  <option value="OD">OD — Opérations Diverses</option>
+                  <option value="AN">AN — À-Nouveaux</option>
+                </select>
+                <input value={ecCompte} onChange={(e) => setEcCompte(e.target.value)} placeholder="Compte (ex: 711, 601)" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+                <input value={ecLibCompte} onChange={(e) => setEcLibCompte(e.target.value)} placeholder="Libellé compte" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+                <input value={ecLibelle} onChange={(e) => setEcLibelle(e.target.value)} placeholder="Libellé écriture *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
+                <input type="number" value={ecDebit} onChange={(e) => setEcDebit(e.target.value)} placeholder="Débit" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+                <input type="number" value={ecCredit} onChange={(e) => setEcCredit(e.target.value)} placeholder="Crédit" className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+                <button className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+                  <Plus className="h-4 w-4" /> Passer l’écriture
+                </button>
+              </div>
+            </form>
+
+            <div className="rounded-xl border border-surface-border bg-surface p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">Filtres du Journal Comptable ({ecrituresFiltrees.length} / {db.ecritures_comptables.length})</h2>
+                <button
+                  type="button"
+                  onClick={() => { setFEcJournal('ALL'); setFEcDebut(''); setFEcFin(''); setFEcQ('') }}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Réinitialiser les filtres
+                </button>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-4">
+                <select value={fEcJournal} onChange={(e) => setFEcJournal(e.target.value)} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
+                  <option value="ALL">Tous les journaux</option>
+                  <option value="BQ">BQ — Banque</option>
+                  <option value="CA">CA — Caisse</option>
+                  <option value="AC">AC — Achats</option>
+                  <option value="VT">VT — Ressources/Dons</option>
+                  <option value="OD">OD — Opérations Diverses</option>
+                  <option value="AN">AN — À-Nouveaux</option>
+                </select>
+                <input type="date" value={fEcDebut} onChange={(e) => setFEcDebut(e.target.value)} title="Date début" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+                <input type="date" value={fEcFin} onChange={(e) => setFEcFin(e.target.value)} title="Date fin" className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+                <input value={fEcQ} onChange={(e) => setFEcQ(e.target.value)} placeholder="Compte, libellé, pièce..." className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-surface-border bg-sidebar text-xs uppercase text-foreground-muted">
+                  <tr>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Journal</th>
+                    <th className="px-4 py-3">Compte</th>
+                    <th className="px-4 py-3">Libellé</th>
+                    <th className="px-4 py-3 text-right">Débit</th>
+                    <th className="px-4 py-3 text-right">Crédit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-surface-border">
+                  {ecrituresFiltrees.map((e) => (
+                    <tr key={e.id}>
+                      <td className="px-4 py-3">{e.date_ecriture}</td>
+                      <td className="px-4 py-3 font-mono font-semibold text-primary">{e.journal}</td>
+                      <td className="px-4 py-3 font-mono">{e.compte_sycebnl} · {e.libelle_compte}</td>
+                      <td className="px-4 py-3">{e.libelle_ecriture}</td>
+                      <td className="px-4 py-3 text-right">{e.debit ? fmt(e.debit) : '—'}</td>
+                      <td className="px-4 py-3 text-right">{e.credit ? fmt(e.credit) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {comptaTab === 'bilan_ouverture' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="rounded-lg bg-accent-clair px-3 py-1.5 font-semibold text-primary">Actif d’ouverture : {fmt(totalBoActif)}</span>
+                <span className="rounded-lg bg-accent-clair px-3 py-1.5 font-semibold text-primary">Passif d’ouverture : {fmt(totalBoPassif)}</span>
+                <span className={`rounded-lg px-3 py-1.5 font-semibold ${Math.abs(totalBoActif - totalBoPassif) < 1 ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger'}`}>
+                  {Math.abs(totalBoActif - totalBoPassif) < 1 ? 'Équilibré (Actif = Passif)' : `Écart : ${fmt(totalBoActif - totalBoPassif)}`}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={genererAN}
+                  className="rounded-lg border border-primary bg-surface px-4 py-2 text-xs font-semibold text-primary hover:bg-accent-clair/30"
+                >
+                  Générer écritures À-Nouveaux (AN)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => imprimerBilanOuverturePDF(db, bilanOuv)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover"
+                >
+                  <Printer className="h-4 w-4" /> Imprimer Bilan d’ouverture (PDF)
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={saveBoLigne} className="rounded-xl border border-surface-border bg-surface p-4">
+              <div className="grid gap-3 sm:grid-cols-6">
+                <select value={boCote} onChange={(e) => setBoCote(e.target.value as 'actif' | 'passif')} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+                  <option value="actif">ACTIF</option>
+                  <option value="passif">PASSIF</option>
+                </select>
+                <input value={boCompte} onChange={(e) => setBoCompte(e.target.value)} placeholder="Compte (ex: 244, 101) *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+                <input value={boLibelle} onChange={(e) => setBoLibelle(e.target.value)} placeholder="Libellé du poste *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm sm:col-span-2" />
+                <input type="number" value={boBrut} onChange={(e) => setBoBrut(e.target.value)} placeholder="Montant brut *" required className="rounded-lg border border-surface-border px-3 py-2 text-sm" />
+                <input type="number" value={boAmort} onChange={(e) => setBoAmort(e.target.value)} placeholder="Amort./Prov." disabled={boCote === 'passif'} className="rounded-lg border border-surface-border px-3 py-2 text-sm disabled:opacity-50" />
+                <div className="flex gap-2 sm:col-span-2">
+                  <button className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+                    <Plus className="h-4 w-4" /> {editBoId ? 'Modifier poste' : 'Ajouter au bilan d’ouverture'}
+                  </button>
+                  {editBoId && (
+                    <button type="button" onClick={() => { setEditBoId(null); setBoCompte(''); setBoLibelle(''); setBoBrut(''); setBoAmort('') }} className="rounded-lg border border-surface-border px-3 py-2 text-sm">
+                      Annuler
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              {[
+                { titre: 'ACTIF D’OUVERTURE', rows: boActifs, total: totalBoActif },
+                { titre: 'PASSIF D’OUVERTURE', rows: boPassifs, total: totalBoPassif },
+              ].map((side) => (
+                <div key={side.titre} className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
+                  <div className="border-b border-surface-border bg-sidebar px-4 py-2.5 text-xs font-bold uppercase text-primary">{side.titre}</div>
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
+                      <tr>
+                        <th className="px-4 py-2">Compte</th>
+                        <th className="px-4 py-2">Libellé</th>
+                        <th className="px-4 py-2 text-right">Net</th>
+                        <th className="px-4 py-2 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {side.rows.map((r) => (
+                        <tr key={r.id}>
+                          <td className="px-4 py-2 font-mono text-primary font-semibold">{r.compte}</td>
+                          <td className="px-4 py-2">{r.libelle}</td>
+                          <td className="px-4 py-2 text-right font-semibold tabular-nums">{fmt(r.montant_net)}</td>
+                          <td className="px-4 py-2 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditBoId(r.id); setBoCote(r.cote); setBoCompte(r.compte); setBoLibelle(r.libelle);
+                                  setBoBrut(String(r.montant_brut)); setBoAmort(String(r.amort_provision))
+                                }}
+                                className="text-primary"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onUpdate({ ...db, bilan_ouverture: bilanOuv.filter((x) => x.id !== r.id) }, 'SUPPRESSION', 'bilan_ouverture', r.compte)}
+                                className="text-danger"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="bg-accent-clair/40 font-bold">
+                        <td colSpan={2} className="px-4 py-2">TOTAL {side.titre}</td>
+                        <td className="px-4 py-2 text-right tabular-nums">{fmt(side.total)}</td>
+                        <td />
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </div>
+        )}
+
+        {comptaTab === 'balance' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-surface-border bg-surface p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={fBalClasse} onChange={(e) => setFBalClasse(e.target.value)} className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs">
+                  <option value="ALL">Toutes classes (1 à 8)</option>
+                  {['1', '2', '3', '4', '5', '6', '7', '8'].map((c) => (
+                    <option key={c} value={c}>Classe {c}</option>
+                  ))}
+                </select>
+                <input value={fBalQ} onChange={(e) => setFBalQ(e.target.value)} placeholder="Rechercher compte ou intitulé..." className="rounded-lg border border-surface-border px-2.5 py-1.5 text-xs" />
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${balance.equilibree ? 'bg-success/15 text-success' : 'bg-warning/15 text-secondary'}`}>
+                  {balance.equilibree ? 'Balance équilibrée' : 'Écart détecté'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => imprimerBalanceGeneralePDF(db, { ...balance, lignes: balLignesFiltrees })}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary-hover"
+              >
+                <Printer className="h-4 w-4" /> Imprimer Balance Générale (PDF)
+              </button>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-surface-border bg-surface">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-surface-border bg-sidebar uppercase text-foreground-muted">
+                  <tr>
+                    <th className="px-3 py-3">Compte</th>
+                    <th className="px-3 py-3">Intitulé</th>
+                    <th className="px-3 py-3 text-right">Ouv. Débit</th>
+                    <th className="px-3 py-3 text-right">Ouv. Crédit</th>
+                    <th className="px-3 py-3 text-right">Mvt Débit</th>
+                    <th className="px-3 py-3 text-right">Mvt Crédit</th>
+                    <th className="px-3 py-3 text-right">Clôt. Débit</th>
+                    <th className="px-3 py-3 text-right">Clôt. Crédit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-surface-border">
+                  {balLignesFiltrees.map((r) => (
+                    <tr key={r.compte}>
+                      <td className="px-3 py-2 font-mono font-semibold text-primary">{r.compte}</td>
+                      <td className="px-3 py-2 font-medium">{r.libelle}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{r.ouvertureDebit ? fmt(r.ouvertureDebit) : '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{r.ouvertureCredit ? fmt(r.ouvertureCredit) : '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{r.mvtDebit ? fmt(r.mvtDebit) : '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{r.mvtCredit ? fmt(r.mvtCredit) : '—'}</td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.clotureDebit ? fmt(r.clotureDebit) : '—'}</td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.clotureCredit ? fmt(r.clotureCredit) : '—'}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-accent-clair/50 font-bold">
+                    <td colSpan={2} className="px-3 py-2.5">TOTAUX GÉNÉRAUX</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{fmt(balance.totaux.ouvertureDebit)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{fmt(balance.totaux.ouvertureCredit)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{fmt(balance.totaux.mvtDebit)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{fmt(balance.totaux.mvtCredit)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-primary">{fmt(balance.totaux.clotureDebit)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-primary">{fmt(balance.totaux.clotureCredit)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
@@ -527,6 +804,11 @@ export function FinanceSycebnlView({
       dons: db.dotations_dons,
       projets: db.projets,
       lignesBudgetaires: db.lignes_budgetaires,
+      creancesDettes: db.creances_dettes,
+      comptesTresorerie: db.comptes_tresorerie,
+      personnel: db.personnel,
+      adherents: db.adherents,
+      cotisations: db.cotisations,
       soldeTresorerieOuverture: soldeInit,
       soldeTresorerieActuel: soldeTreso,
     })
@@ -685,10 +967,30 @@ export function FinanceSycebnlView({
             )}
 
             {showPage('p5') && (
-              <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-5">
-                <h2 className="font-bold text-primary">Page 5 — {refConfig.titreAnnexe}</h2>
+              <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-6">
+                <h2 className="font-bold text-primary">Page 5 — {refConfig.titreAnnexe} (Notes 1 à 8)</h2>
+
                 <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 1 — Subventions & Conventions Bailleurs</h3>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 1 — Référentiel, Règles & Méthodes Comptables</h3>
+                  <ul className="list-disc pl-5 space-y-1 text-xs text-foreground-muted">
+                    {normal.notesAnnexes.methodeEtPrincipes.map((m, idx) => <li key={idx}>{m}</li>)}
+                  </ul>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 2 — État des Immobilisations & Amortissements</h3>
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Code</th><th className="py-1.5 text-left">Désignation</th><th className="py-1.5 text-left">Catégorie</th><th className="py-1.5 text-right">Brut</th><th className="py-1.5 text-right">Amort.</th><th className="py-1.5 text-right">VNC</th></tr></thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.notesAnnexes.immobilisations.map((i) => (
+                        <tr key={i.code}><td className="py-1.5 font-mono">{i.code}</td><td className="py-1.5">{i.designation}</td><td className="py-1.5">{i.categorie}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.brut)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.amort)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(i.vnc)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 3 — Subventions & Conventions Bailleurs</h3>
                   <table className="w-full text-xs">
                     <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Convention</th><th className="py-1.5 text-left">Intitulé</th><th className="py-1.5 text-right">Accordé</th><th className="py-1.5 text-right">Encaissé</th><th className="py-1.5 text-right">Reste</th></tr></thead>
                     <tbody className="divide-y divide-surface-border">
@@ -698,19 +1000,55 @@ export function FinanceSycebnlView({
                     </tbody>
                   </table>
                 </div>
+
                 <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 2 — État des Immobilisations & Amortissements</h3>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 4 — Dotations, Dons, Legs & Contributions en Nature</h3>
                   <table className="w-full text-xs">
-                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Code</th><th className="py-1.5 text-left">Désignation</th><th className="py-1.5 text-right">Brut</th><th className="py-1.5 text-right">Amort.</th><th className="py-1.5 text-right">VNC</th></tr></thead>
+                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Reçu N°</th><th className="py-1.5 text-left">Type</th><th className="py-1.5 text-left">Donateur</th><th className="py-1.5 text-left">Affectation</th><th className="py-1.5 text-right">Valeur</th></tr></thead>
                     <tbody className="divide-y divide-surface-border">
-                      {normal.notesAnnexes.immobilisations.map((i) => (
-                        <tr key={i.code}><td className="py-1.5 font-mono">{i.code}</td><td className="py-1.5">{i.designation}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.brut)}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(i.amort)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(i.vnc)}</td></tr>
+                      {normal.notesAnnexes.dons.map((d, idx) => (
+                        <tr key={idx}><td className="py-1.5 font-mono">{d.recu}</td><td className="py-1.5">{d.type}</td><td className="py-1.5">{d.donateur}</td><td className="py-1.5">{d.affectation}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(d.valeur)}</td></tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+
                 <div>
-                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 3 — Suivi Budgétaire par Projet</h3>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 5 — État des Créances, Dettes & Engagements</h3>
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Type</th><th className="py-1.5 text-left">Tiers</th><th className="py-1.5 text-left">Objet</th><th className="py-1.5 text-left">Échéance</th><th className="py-1.5 text-right">Total</th><th className="py-1.5 text-right">Reste</th></tr></thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.notesAnnexes.creancesDettes.map((c, idx) => (
+                        <tr key={idx}><td className="py-1.5 font-semibold">{c.type}</td><td className="py-1.5">{c.tiers}</td><td className="py-1.5">{c.objet}</td><td className="py-1.5">{c.echeance}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(c.total)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(c.reste)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 6 — Trésorerie & Disponibilités</h3>
+                  <table className="w-full text-xs">
+                    <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Code</th><th className="py-1.5 text-left">Compte</th><th className="py-1.5 text-left">Type</th><th className="py-1.5 text-right">Solde ouverture</th><th className="py-1.5 text-right">Solde clôture</th></tr></thead>
+                    <tbody className="divide-y divide-surface-border">
+                      {normal.notesAnnexes.tresorerie.map((t) => (
+                        <tr key={t.code}><td className="py-1.5 font-mono">{t.code}</td><td className="py-1.5">{t.intitule}</td><td className="py-1.5">{t.type}</td><td className="py-1.5 text-right tabular-nums">{fmtRef(t.initial)}</td><td className="py-1.5 text-right tabular-nums font-semibold">{fmtRef(t.actuel)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 7 — Effectifs, Personnel RH & Adhérents</h3>
+                  <div className="grid gap-3 sm:grid-cols-4 text-xs rounded-lg bg-sidebar p-3">
+                    <div><span className="text-foreground-muted block">Effectif actif</span><strong>{normal.notesAnnexes.rhEtAdherents.effectif} collaborateur(s)</strong></div>
+                    <div><span className="text-foreground-muted block">Masse salariale mensuelle</span><strong>{fmtRef(normal.notesAnnexes.rhEtAdherents.masseSalariale)}</strong></div>
+                    <div><span className="text-foreground-muted block">Adhérents inscrits</span><strong>{normal.notesAnnexes.rhEtAdherents.nbAdherents} membre(s)</strong></div>
+                    <div><span className="text-foreground-muted block">Cotisations (encaissées / dues)</span><strong>{fmtRef(normal.notesAnnexes.rhEtAdherents.cotisationsPayees)} / {fmtRef(normal.notesAnnexes.rhEtAdherents.cotisationsDues)}</strong></div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold uppercase text-foreground-muted mb-2">Note 8 — Suivi Budgétaire par Projet</h3>
                   <table className="w-full text-xs">
                     <thead className="border-b border-surface-border text-foreground-muted"><tr><th className="py-1.5 text-left">Projet</th><th className="py-1.5 text-right">Prévu</th><th className="py-1.5 text-right">Décaissé</th><th className="py-1.5 text-right">Disponible</th><th className="py-1.5 text-right">Taux</th></tr></thead>
                     <tbody className="divide-y divide-surface-border">

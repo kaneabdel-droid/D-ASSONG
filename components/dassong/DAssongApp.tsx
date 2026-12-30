@@ -30,6 +30,7 @@ import {
   TrendingUp,
   BookMarked,
   UserCheck,
+  Upload,
 } from 'lucide-react'
 import type { DAssongDatabase } from '@/lib/types'
 import {
@@ -58,6 +59,7 @@ import { PersonnelAndStocksView } from './views/PersonnelAndStocksView'
 import { ProcurementAndDebtsView } from './views/ProcurementAndDebtsView'
 import { MonitoringAndStatsView } from './views/MonitoringAndStatsView'
 import { AdherentsCotisationsView } from './views/AdherentsCotisationsView'
+import { ImportDataView } from './views/ImportDataView'
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
@@ -82,6 +84,7 @@ const NAV_ITEMS = [
   { id: 'suivi_eval', label: 'Suivi-Évaluation (S&E)', icon: Target },
   { id: 'ratios_stats', label: 'Ratios & Statistiques', icon: TrendingUp },
   { id: 'rapports', label: 'Rapports PDF', icon: BarChart3 },
+  { id: 'import', label: 'Importation Données', icon: Upload },
   { id: 'parametres', label: 'Paramètres & Licence', icon: Settings },
 ]
 
@@ -349,6 +352,9 @@ export function DAssongApp({ initialDemo = false }: { initialDemo?: boolean }) {
           )}
           {tab === 'adherents' && (
             <AdherentsCotisationsView db={db} onUpdate={handleUpdate} />
+          )}
+          {tab === 'import' && (
+            <ImportDataView db={db} onUpdate={handleUpdate} />
           )}
           {tab === 'parametres' && (
             <SettingsAndLicenseView

@@ -2,6 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { formatMontantEspace, formatNombreEspace } from './format'
 import { REGLES_PAIE_ONG } from './rh-sycebnl'
+import type { BalanceGenerale } from './sycebnl'
 import type {
   Adherent,
   AppelOffreMarche,
@@ -11,6 +12,7 @@ import type {
   Cotisation,
   DAssongDatabase,
   EcritureComptable,
+  LigneBilanOuverture,
   MouvementTresorerie,
   PersonnelMembre,
   PointageRH,
@@ -604,5 +606,72 @@ export function imprimerJournalAuditPDF(db: DAssongDatabase, entries: AuditEntry
     body: entries.map((a) => [a.created_at.slice(0, 16).replace('T', ' '), a.acteur_nom, a.role, a.action, a.entite, a.details]),
   })
   doc.save(`journal-audit-${Date.now()}.pdf`)
+}
+
+export function imprimerBilanOuverturePDF(db: DAssongDatabase, lignes: LigneBilanOuverture[]) {
+  const doc = new jsPDF()
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const actifs = lignes.filter((l) => l.cote === 'actif')
+  const passifs = lignes.filter((l) => l.cote === 'passif')
+  const totalActif = actifs.reduce((s, l) => s + l.montant_net, 0)
+  const totalPassif = passifs.reduce((s, l) => s + l.montant_net, 0)
+  enTeteListePDF(doc, `BILAN D’OUVERTURE — EXERCICE ${db.organisation.exercice_courant}`, db, `Total Actif : ${fmt(totalActif)} · Total Passif : ${fmt(totalPassif)}`)
+
+  autoTable(doc, {
+    startY: 28,
+    head: [['Compte', 'ACTIF D’OUVERTURE', 'Brut', 'Amort./Prov.', 'Net']],
+    body: [
+      ...actifs.map((l) => [l.compte, l.libelle, fmt(l.montant_brut), fmt(l.amort_provision), fmt(l.montant_net)]),
+      ['', 'TOTAL ACTIF D’OUVERTURE', '', '', fmt(totalActif)],
+    ],
+  })
+  const y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+  autoTable(doc, {
+    startY: y,
+    head: [['Compte', 'PASSIF D’OUVERTURE', 'Montant Net']],
+    body: [
+      ...passifs.map((l) => [l.compte, l.libelle, fmt(l.montant_net)]),
+      ['', 'TOTAL PASSIF D’OUVERTURE', fmt(totalPassif)],
+    ],
+  })
+  doc.save(`bilan-ouverture-${db.organisation.exercice_courant}-${Date.now()}.pdf`)
+}
+
+export function imprimerBalanceGeneralePDF(db: DAssongDatabase, balance: BalanceGenerale, sousTitre?: string) {
+  const doc = new jsPDF({ orientation: 'landscape' })
+  const fmt = (n: number) => (n ? formatMontantEspace(n, db.organisation.devise) : '—')
+  enTeteListePDF(
+    doc,
+    `BALANCE GÉNÉRALE DES COMPTES (6 COLONNES) — EXERCICE ${db.organisation.exercice_courant}`,
+    db,
+    sousTitre || `${balance.lignes.length} compte(s) · ${balance.equilibree ? 'Balance équilibrée' : 'Écart détecté'}`
+  )
+  autoTable(doc, {
+    startY: 28,
+    head: [['Compte', 'Intitulé du compte', 'Ouv. Débit', 'Ouv. Crédit', 'Mvt Débit', 'Mvt Crédit', 'Clôt. Débit', 'Clôt. Crédit']],
+    body: [
+      ...balance.lignes.map((r) => [
+        r.compte,
+        r.libelle,
+        fmt(r.ouvertureDebit),
+        fmt(r.ouvertureCredit),
+        fmt(r.mvtDebit),
+        fmt(r.mvtCredit),
+        fmt(r.clotureDebit),
+        fmt(r.clotureCredit),
+      ]),
+      [
+        'TOTAUX',
+        '',
+        formatMontantEspace(balance.totaux.ouvertureDebit, db.organisation.devise),
+        formatMontantEspace(balance.totaux.ouvertureCredit, db.organisation.devise),
+        formatMontantEspace(balance.totaux.mvtDebit, db.organisation.devise),
+        formatMontantEspace(balance.totaux.mvtCredit, db.organisation.devise),
+        formatMontantEspace(balance.totaux.clotureDebit, db.organisation.devise),
+        formatMontantEspace(balance.totaux.clotureCredit, db.organisation.devise),
+      ],
+    ],
+  })
+  doc.save(`balance-generale-${db.organisation.exercice_courant}-${Date.now()}.pdf`)
 }
 

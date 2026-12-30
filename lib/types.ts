@@ -131,7 +131,7 @@ export interface EcritureComptable {
   id: string
   exercice: number
   date_ecriture: string
-  journal: 'AC' | 'VT' | 'BQ' | 'CA' | 'OD'
+  journal: 'AC' | 'VT' | 'BQ' | 'CA' | 'OD' | 'AN'
   numero_piece: string
   compte_sycebnl: string
   libelle_compte: string
@@ -357,6 +357,16 @@ export interface Donateur {
   notes: string
 }
 
+export interface LigneBilanOuverture {
+  id: string
+  cote: 'actif' | 'passif'
+  compte: string
+  libelle: string
+  montant_brut: number
+  amort_provision: number
+  montant_net: number
+}
+
 export interface DAssongDatabase {
   version: number
   organisation: OrganisationConfig
@@ -370,6 +380,7 @@ export interface DAssongDatabase {
   comptes_tresorerie: CompteTresorerie[]
   mouvements_tresorerie: MouvementTresorerie[]
   ecritures_comptables: EcritureComptable[]
+  bilan_ouverture?: LigneBilanOuverture[]
   investissements: Investissement[]
   dotations_dons: DotationDon[]
   activites: Activite[]
