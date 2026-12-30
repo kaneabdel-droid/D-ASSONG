@@ -2,6 +2,7 @@ import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { formatMontantEspace, formatNombreEspace } from './format'
 import { REGLES_PAIE_ONG } from './rh-sycebnl'
+import { calculerDotationsEntiteEtBeneficiaires } from './reports-pdf'
 import type { BalanceGenerale } from './sycebnl'
 import type {
   Adherent,
@@ -248,7 +249,46 @@ export function imprimerRapportBeneficiairePDF(db: DAssongDatabase) {
     ],
   })
 
-  // 4. Liste détaillée avec Programme & Projet
+  // 4. Synthèse financière Entité & Bénéficiaires (Investissements, Fonds de roulement, Autres) avec %
+  const fmt = (n: number) => formatMontantEspace(n, db.organisation.devise)
+  const glob = calculerDotationsEntiteEtBeneficiaires(db)
+  const fmtPct = (v: number, tot: number) => `${fmt(v)} (${tot > 0 ? Math.round((v / tot) * 100) : 0}%)`
+  const yFin = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
+  autoTable(doc, {
+    startY: yFin,
+    head: [['SYNTHÈSE GLOBALE (Entité & Bénéficiaires)', 'Investissements', 'Fonds de roulement', 'Autres', 'Total (% Global)']],
+    styles: { fontSize: 7.5 },
+    body: [
+      ['Entité', fmtPct(glob.entiteInvestissements, glob.totalGlobal), fmtPct(glob.entiteFondsRoulement, glob.totalGlobal), fmtPct(glob.entiteAutres, glob.totalGlobal), fmtPct(glob.entiteTotal, glob.totalGlobal)],
+      ['Bénéficiaires', fmtPct(glob.benefInvestissements, glob.totalGlobal), fmtPct(glob.benefFondsRoulement, glob.totalGlobal), fmtPct(glob.benefAutres, glob.totalGlobal), fmtPct(glob.benefTotal, glob.totalGlobal)],
+      ['TOTAL GÉNÉRAL', fmtPct(glob.entiteInvestissements + glob.benefInvestissements, glob.totalGlobal), fmtPct(glob.entiteFondsRoulement + glob.benefFondsRoulement, glob.totalGlobal), fmtPct(glob.entiteAutres + glob.benefAutres, glob.totalGlobal), fmtPct(glob.totalGlobal, glob.totalGlobal)],
+    ],
+  })
+
+  const yFinProg = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
+  autoTable(doc, {
+    startY: yFinProg,
+    head: [['PAR PROGRAMME (Entité & Bénéficiaires)', 'Ent. Inv.', 'Ent. FR', 'Ent. Autres', 'Bén. Inv.', 'Bén. FR', 'Bén. Autres']],
+    styles: { fontSize: 7 },
+    body: db.programmes.map((pg) => {
+      const pids = db.projets.filter((p) => p.programme_id === pg.id).map((p) => p.id)
+      const d = calculerDotationsEntiteEtBeneficiaires(db, pids)
+      return [`${pg.code} — ${pg.nom}`, fmtPct(d.entiteInvestissements, d.totalGlobal), fmtPct(d.entiteFondsRoulement, d.totalGlobal), fmtPct(d.entiteAutres, d.totalGlobal), fmtPct(d.benefInvestissements, d.totalGlobal), fmtPct(d.benefFondsRoulement, d.totalGlobal), fmtPct(d.benefAutres, d.totalGlobal)]
+    }),
+  })
+
+  const yFinProj = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
+  autoTable(doc, {
+    startY: yFinProj,
+    head: [['PAR PROJET (Entité & Bénéficiaires)', 'Ent. Inv.', 'Ent. FR', 'Ent. Autres', 'Bén. Inv.', 'Bén. FR', 'Bén. Autres']],
+    styles: { fontSize: 7 },
+    body: db.projets.map((pr) => {
+      const d = calculerDotationsEntiteEtBeneficiaires(db, [pr.id])
+      return [`${pr.code} — ${pr.nom}`, fmtPct(d.entiteInvestissements, d.totalGlobal), fmtPct(d.entiteFondsRoulement, d.totalGlobal), fmtPct(d.entiteAutres, d.totalGlobal), fmtPct(d.benefInvestissements, d.totalGlobal), fmtPct(d.benefFondsRoulement, d.totalGlobal), fmtPct(d.benefAutres, d.totalGlobal)]
+    }),
+  })
+
+  // 5. Liste détaillée avec Programme & Projet
   const yTr = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 7
   autoTable(doc, {
     startY: yTr,
