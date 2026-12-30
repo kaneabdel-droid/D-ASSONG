@@ -55,14 +55,14 @@ export interface SubventionInput {
 export interface EtatsSycebnlNormal {
   exercice: number
   bilan: {
-    actif: { ref: string; libelle: string; brut: number; amort: number; net: number }[]
-    passif: { ref: string; libelle: string; net: number }[]
+    actif: { ref: string; note: string; libelle: string; brut: number; amort: number; net: number; netN1: number }[]
+    passif: { ref: string; note: string; libelle: string; net: number; netN1: number }[]
     totalActifNet: number
     totalPassifNet: number
   }
   compteResultat: {
-    ressources: { ref: string; libelle: string; montant: number }[]
-    emplois: { ref: string; libelle: string; montant: number }[]
+    ressources: { ref: string; note: string; libelle: string; montant: number; montantN1: number }[]
+    emplois: { ref: string; note: string; libelle: string; montant: number; montantN1: number }[]
     totalRessources: number
     totalEmplois: number
     excedentOuDeficit: number
@@ -282,20 +282,20 @@ export function calculerSycebnlNormal(params: {
   const dettesFournisseursEtAutres = Math.max(0, sumAccounts(ecritures, ['40', '42', '43', '44'], 'credit-debit'))
 
   const actif = [
-    { ref: 'AA', libelle: 'Immobilisations incorporelles & corporelles', brut: immoBrut, amort: immoAmort, net: immoNet },
-    { ref: 'BA', libelle: 'Subventions à recevoir & créances bailleurs', brut: creancesBailleurs, amort: 0, net: creancesBailleurs },
-    { ref: 'BB', libelle: 'Autres créances et comptes de régularisation', brut: autresCreances, amort: 0, net: autresCreances },
-    { ref: 'TA', libelle: 'Trésorerie-Actif (Banques, Caisses, Mobile Money)', brut: tresorerieActif, amort: 0, net: tresorerieActif },
+    { ref: 'AA', note: '3A/3C', libelle: 'Immobilisations incorporelles & corporelles', brut: immoBrut, amort: immoAmort, net: immoNet, netN1: 0 },
+    { ref: 'BA', note: '6', libelle: 'Subventions à recevoir & créances bailleurs', brut: creancesBailleurs, amort: 0, net: creancesBailleurs, netN1: 0 },
+    { ref: 'BB', note: '7', libelle: 'Autres créances et comptes de régularisation', brut: autresCreances, amort: 0, net: autresCreances, netN1: 0 },
+    { ref: 'TA', note: '8', libelle: 'Trésorerie-Actif (Banques, Caisses, Mobile Money)', brut: tresorerieActif, amort: 0, net: tresorerieActif, netN1: soldeTresorerieOuverture },
   ]
   const totalActifNet = actif.reduce((s, r) => s + r.net, 0)
 
   const passif = [
-    { ref: 'CA', libelle: 'Fonds associatifs et dotations sans droit de reprise', net: fondsAssociatifs },
-    { ref: 'CB', libelle: 'Réserves et report à nouveau', net: reserves },
-    { ref: 'CC', libelle: 'Excédent ou Déficit de l’exercice', net: excedentOuDeficit },
-    { ref: 'CD', libelle: 'Subventions d’investissement', net: subventionsInvest },
-    { ref: 'DA', libelle: 'Fonds dédiés & provisions pour risques', net: fondsDedies },
-    { ref: 'EA', libelle: 'Dettes fournisseurs, fiscales et sociales', net: dettesFournisseursEtAutres },
+    { ref: 'CA', note: '10', libelle: 'Fonds associatifs et dotations sans droit de reprise', net: fondsAssociatifs, netN1: 0 },
+    { ref: 'CB', note: '11', libelle: 'Réserves et report à nouveau', net: reserves, netN1: 0 },
+    { ref: 'CC', note: '29', libelle: 'Excédent ou Déficit de l’exercice', net: excedentOuDeficit, netN1: 0 },
+    { ref: 'CD', note: '12', libelle: 'Subventions d’investissement', net: subventionsInvest, netN1: 0 },
+    { ref: 'DA', note: '13', libelle: 'Fonds dédiés & provisions pour risques', net: fondsDedies, netN1: 0 },
+    { ref: 'EA', note: '15/16', libelle: 'Dettes fournisseurs, fiscales et sociales', net: dettesFournisseursEtAutres, netN1: 0 },
   ]
   const totalPassifNet = passif.reduce((s, r) => s + r.net, 0)
 
@@ -308,18 +308,18 @@ export function calculerSycebnlNormal(params: {
     bilan: { actif, passif, totalActifNet, totalPassifNet },
     compteResultat: {
       ressources: [
-        { ref: 'RA', libelle: 'Cotisations des membres et adhérents', montant: cotisations },
-        { ref: 'RB', libelle: 'Subventions d’exploitation et contributions publiques', montant: subventionsExploit },
-        { ref: 'RC', libelle: 'Dons, legs, mécénats et aides privées', montant: donsLegs },
-        { ref: 'RD', libelle: 'Reprises de fonds dédiés et provisions', montant: reprisesFondsDedies },
-        { ref: 'RE', libelle: 'Produits financiers et autres ressources', montant: produitsFinanciers },
+        { ref: 'RA', note: '17', libelle: 'Cotisations des membres et adhérents', montant: cotisations, montantN1: 0 },
+        { ref: 'RB', note: '18', libelle: 'Subventions d’exploitation et contributions publiques', montant: subventionsExploit, montantN1: 0 },
+        { ref: 'RC', note: '19', libelle: 'Dons, legs, mécénats et aides privées', montant: donsLegs, montantN1: 0 },
+        { ref: 'RD', note: '20', libelle: 'Reprises de fonds dédiés et provisions', montant: reprisesFondsDedies, montantN1: 0 },
+        { ref: 'RE', note: '27', libelle: 'Produits financiers et autres ressources', montant: produitsFinanciers, montantN1: 0 },
       ],
       emplois: [
-        { ref: 'EA', libelle: 'Achats de fournitures et consommables de projets', montant: achatsFournitures },
-        { ref: 'EB', libelle: 'Services extérieurs, loyers, missions & formations', montant: servicesExterieurs },
-        { ref: 'EC', libelle: 'Charges de personnel et indemnités', montant: chargesPersonnel },
-        { ref: 'ED', libelle: 'Aides, bourses et appuis versés aux bénéficiaires', montant: aidesBoursesBenevoles },
-        { ref: 'EE', libelle: 'Dotations aux amortissements et provisions', montant: dotationsAmort },
+        { ref: 'EA', note: '21', libelle: 'Achats de fournitures et consommables de projets', montant: achatsFournitures, montantN1: 0 },
+        { ref: 'EB', note: '22', libelle: 'Services extérieurs, loyers, missions & formations', montant: servicesExterieurs, montantN1: 0 },
+        { ref: 'EC', note: '23', libelle: 'Charges de personnel et indemnités', montant: chargesPersonnel, montantN1: 0 },
+        { ref: 'ED', note: '25', libelle: 'Aides, bourses et appuis versés aux bénéficiaires', montant: aidesBoursesBenevoles, montantN1: 0 },
+        { ref: 'EE', note: '26', libelle: 'Dotations aux amortissements et provisions', montant: dotationsAmort, montantN1: 0 },
       ],
       totalRessources,
       totalEmplois,
@@ -485,60 +485,142 @@ export function exporterLiasseSycebnlPDF(params: {
   })
 
   if (regime === 'normal' && normal) {
-    // PAGE 2 : Bilan
+    const drawReglementaireHeader = (titrePage: string) => {
+      doc.setFontSize(11)
+      doc.text(titrePage, 14, 15)
+      doc.setFontSize(8.5)
+      doc.text(
+        `Entité : ${organisation.nom} (${organisation.sigle || '—'}) | N° ID : ${organisation.numero_recepisse || '—'} | Exercice clos le 31/12/${organisation.exercice_courant} (12 mois) | ${ref.nomCourt} (${ref.devise})`,
+        14,
+        21
+      )
+    }
+
+    // PAGE 2 : Bilan (Format officiel REF | LIBELLÉ | NOTE | N (Brut/Amort/Net) | N-1)
     doc.addPage()
-    doc.setFontSize(12)
-    doc.text(`PAGE 2 — ${ref.titreBilan}`, 14, 18)
+    drawReglementaireHeader(`PAGE 2 — ${ref.titreBilan}`)
     autoTable(doc, {
-      startY: 24,
-      head: [['Réf', 'ACTIF', 'Brut', 'Amort.', `Net (${ref.devise})`]],
-      body: [
-        ...normal.bilan.actif.map((r) => [r.ref, r.libelle, num(r.brut), num(r.amort), fmt(r.net)]),
-        ['', 'TOTAL ACTIF NET', '', '', fmt(normal.bilan.totalActifNet)],
+      startY: 26,
+      head: [
+        [
+          'RÉF',
+          ref.code === 'NG' || ref.code === 'GH' ? 'ASSETS' : 'ACTIF',
+          'NOTE',
+          `Brut (${ref.devise})`,
+          'Amort. & Dépr.',
+          `Net N (${ref.devise})`,
+          'Net N-1',
+        ],
       ],
+      body: [
+        ...normal.bilan.actif.map((r) => [r.ref, r.libelle, r.note, num(r.brut), num(r.amort), fmt(r.net), num(r.netN1)]),
+        ['', 'TOTAL ACTIF NET', '', '', '', fmt(normal.bilan.totalActifNet), '0'],
+      ],
+      styles: { fontSize: 8.5 },
+      columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' } },
     })
     const yAfterActif = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
     autoTable(doc, {
       startY: yAfterActif,
-      head: [['Réf', 'PASSIF', `Net (${ref.devise})`]],
-      body: [
-        ...normal.bilan.passif.map((r) => [r.ref, r.libelle, fmt(r.net)]),
-        ['', 'TOTAL PASSIF NET', fmt(normal.bilan.totalPassifNet)],
+      head: [
+        [
+          'RÉF',
+          ref.code === 'NG' || ref.code === 'GH' ? 'NET ASSETS & LIABILITIES' : 'PASSIF',
+          'NOTE',
+          `Exercice N (${ref.devise})`,
+          'Exercice N-1',
+        ],
       ],
+      body: [
+        ...normal.bilan.passif.map((r) => [r.ref, r.libelle, r.note, fmt(r.net), num(r.netN1)]),
+        ['', 'TOTAL PASSIF NET', '', fmt(normal.bilan.totalPassifNet), '0'],
+      ],
+      styles: { fontSize: 8.5 },
+      columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' } },
     })
 
-    // PAGE 3 : Compte de Résultat
+    // PAGE 3 : Compte de Résultat / CPC / Statement of Activities
     doc.addPage()
-    doc.setFontSize(12)
-    doc.text(`PAGE 3 — ${ref.titreResultat}`, 14, 18)
-    autoTable(doc, {
-      startY: 24,
-      head: [['Réf', 'Rubrique', `Montant (${ref.devise})`]],
-      body: [
-        ...normal.compteResultat.ressources.map((r) => [r.ref, r.libelle, fmt(r.montant)]),
-        ['', ref.labelRessources, fmt(normal.compteResultat.totalRessources)],
-        ...normal.compteResultat.emplois.map((e) => [e.ref, e.libelle, fmt(e.montant)]),
-        ['', ref.labelEmplois, fmt(normal.compteResultat.totalEmplois)],
-        ['', ref.labelResultat, fmt(normal.compteResultat.excedentOuDeficit)],
-      ],
-    })
+    drawReglementaireHeader(`PAGE 3 — ${ref.titreResultat}`)
+    if (ref.code === 'NG') {
+      // Nigeria Fund Accounting columns: Unrestricted | Restricted | Total N | Total N-1
+      autoTable(doc, {
+        startY: 26,
+        head: [['REF', 'DESCRIPTION', 'NOTE', 'Unrestricted', 'Restricted', `Total N (${ref.devise})`, 'Total N-1']],
+        body: [
+          ...normal.compteResultat.ressources.map((r) => [
+            r.ref,
+            r.libelle,
+            r.note,
+            r.ref === 'RA' || r.ref === 'RE' ? fmt(r.montant) : '0',
+            r.ref === 'RB' || r.ref === 'RC' || r.ref === 'RD' ? fmt(r.montant) : '0',
+            fmt(r.montant),
+            num(r.montantN1),
+          ]),
+          ['', ref.labelRessources, '', '', '', fmt(normal.compteResultat.totalRessources), '0'],
+          ...normal.compteResultat.emplois.map((e) => [
+            e.ref,
+            e.libelle,
+            e.note,
+            e.ref === 'EB' || e.ref === 'EC' ? fmt(e.montant) : '0',
+            e.ref === 'EA' || e.ref === 'ED' || e.ref === 'EE' ? fmt(e.montant) : '0',
+            fmt(e.montant),
+            num(e.montantN1),
+          ]),
+          ['', ref.labelEmplois, '', '', '', fmt(normal.compteResultat.totalEmplois), '0'],
+          ['', ref.labelResultat, '29', '', '', fmt(normal.compteResultat.excedentOuDeficit), '0'],
+        ],
+        styles: { fontSize: 8 },
+        columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' } },
+      })
+    } else {
+      autoTable(doc, {
+        startY: 26,
+        head: [['RÉF', 'LIBELLÉS', 'NOTE', `Exercice N (${ref.devise})`, 'Exercice N-1']],
+        body: [
+          ...normal.compteResultat.ressources.map((r) => [r.ref, r.libelle, r.note, fmt(r.montant), num(r.montantN1)]),
+          ['', ref.labelRessources, '', fmt(normal.compteResultat.totalRessources), '0'],
+          ...normal.compteResultat.emplois.map((e) => [e.ref, e.libelle, e.note, fmt(e.montant), num(e.montantN1)]),
+          ['', ref.labelEmplois, '', fmt(normal.compteResultat.totalEmplois), '0'],
+          ['', ref.labelResultat, '29', fmt(normal.compteResultat.excedentOuDeficit), '0'],
+        ],
+        styles: { fontSize: 8.5 },
+        columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' } },
+      })
+    }
 
-    // PAGE 4 : Flux de Trésorerie
+    // PAGE 4 : Flux de Trésorerie (REF | LIBELLÉS | NOTE | N | N-1) + Budget vs Actual IPSAS 24 pour Ghana
     doc.addPage()
-    doc.setFontSize(12)
-    doc.text(`PAGE 4 — ${ref.titreFlux}`, 14, 18)
+    drawReglementaireHeader(`PAGE 4 — ${ref.titreFlux}`)
     autoTable(doc, {
-      startY: 24,
-      head: [['Agrégat de trésorerie', `Montant (${ref.devise})`]],
+      startY: 26,
+      head: [['RÉF', 'LIBELLÉS DES FLUX DE TRÉSORERIE', 'NOTE', `Exercice N (${ref.devise})`, 'Exercice N-1']],
       body: [
-        ['Flux de trésorerie liés aux activités opérationnelles', fmt(normal.fluxTresorerie.fluxOperationnels)],
-        ['Flux de trésorerie liés aux activités d’investissement', fmt(normal.fluxTresorerie.fluxInvestissement)],
-        ['Flux de trésorerie liés aux activités de financement', fmt(normal.fluxTresorerie.fluxFinancement)],
-        ['Variation nette de trésorerie', fmt(normal.fluxTresorerie.variationTresorerie)],
-        ['Trésorerie à l’ouverture de l’exercice', fmt(normal.fluxTresorerie.tresorerieOuverture)],
-        ['Trésorerie à la clôture de l’exercice', fmt(normal.fluxTresorerie.tresorerieCloture)],
+        ['ZA', 'Trésorerie nette au 1er janvier (Ouverture)', '8', fmt(normal.fluxTresorerie.tresorerieOuverture), '0'],
+        ['FA', 'Flux de trésorerie liés aux activités opérationnelles', '17-26', fmt(normal.fluxTresorerie.fluxOperationnels), '0'],
+        ['FB', 'Flux de trésorerie liés aux activités d’investissement', '3A', fmt(normal.fluxTresorerie.fluxInvestissement), '0'],
+        ['FC', 'Flux de trésorerie liés aux activités de financement', '10-14', fmt(normal.fluxTresorerie.fluxFinancement), '0'],
+        ['FD', 'Variation de trésorerie nette de la période', '', fmt(normal.fluxTresorerie.variationTresorerie), '0'],
+        ['ZG', 'Trésorerie nette au 31 décembre (Clôture)', '8', fmt(normal.fluxTresorerie.tresorerieCloture), '0'],
       ],
+      styles: { fontSize: 8.5 },
+      columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' } },
     })
+    if (ref.code === 'GH') {
+      const yIpsas = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8
+      autoTable(doc, {
+        startY: yIpsas,
+        head: [['IPSAS 24 — Project', 'Approved Budget', 'Actual Amounts', 'Variance', 'Exec. %']],
+        body: normal.notesAnnexes.suiviBudgetaire.map((b) => [
+          `${b.code} — ${b.projet}`,
+          fmt(b.prevu),
+          fmt(b.decaisse),
+          fmt(b.disponible),
+          `${b.taux}%`,
+        ]),
+        styles: { fontSize: 8 },
+      })
+    }
 
     // PAGE 5 : Notes Annexes Complètes (1 à 24 Projets ou 1 à 35 Associations/Ordres)
     doc.addPage()

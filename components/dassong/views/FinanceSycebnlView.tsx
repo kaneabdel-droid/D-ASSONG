@@ -924,24 +924,24 @@ export function FinanceSycebnlView({
                 <div className="grid gap-6 lg:grid-cols-2">
                   <table className="w-full text-sm">
                     <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
-                      <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Actif</th><th className="py-2 text-right">Net</th></tr>
+                      <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Actif</th><th className="py-2 text-center">Note</th><th className="py-2 text-right">Net N</th><th className="py-2 text-right">Net N-1</th></tr>
                     </thead>
                     <tbody className="divide-y divide-surface-border">
                       {normal.bilan.actif.map((r) => (
-                        <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(r.net)}</td></tr>
+                        <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-center font-mono text-xs text-foreground-muted">{r.note}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(r.net)}</td><td className="py-2 text-right text-foreground-muted tabular-nums">{fmtRef(r.netN1)}</td></tr>
                       ))}
-                      <tr className="bg-accent-clair/50 font-bold"><td colSpan={2} className="py-2">TOTAL ACTIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalActifNet)}</td></tr>
+                      <tr className="bg-accent-clair/50 font-bold"><td colSpan={3} className="py-2">TOTAL ACTIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalActifNet)}</td><td className="py-2 text-right tabular-nums">0</td></tr>
                     </tbody>
                   </table>
                   <table className="w-full text-sm">
                     <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
-                      <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Passif</th><th className="py-2 text-right">Net</th></tr>
+                      <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Passif</th><th className="py-2 text-center">Note</th><th className="py-2 text-right">Net N</th><th className="py-2 text-right">Net N-1</th></tr>
                     </thead>
                     <tbody className="divide-y divide-surface-border">
                       {normal.bilan.passif.map((r) => (
-                        <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(r.net)}</td></tr>
+                        <tr key={r.ref}><td className="py-2 font-mono text-xs">{r.ref}</td><td className="py-2">{r.libelle}</td><td className="py-2 text-center font-mono text-xs text-foreground-muted">{r.note}</td><td className="py-2 text-right font-semibold tabular-nums">{fmtRef(r.net)}</td><td className="py-2 text-right text-foreground-muted tabular-nums">{fmtRef(r.netN1)}</td></tr>
                       ))}
-                      <tr className="bg-accent-clair/50 font-bold"><td colSpan={2} className="py-2">TOTAL PASSIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalPassifNet)}</td></tr>
+                      <tr className="bg-accent-clair/50 font-bold"><td colSpan={3} className="py-2">TOTAL PASSIF NET</td><td className="py-2 text-right tabular-nums">{fmtRef(normal.bilan.totalPassifNet)}</td><td className="py-2 text-right tabular-nums">0</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -952,16 +952,19 @@ export function FinanceSycebnlView({
               <div className="rounded-xl border border-surface-border bg-surface p-5">
                 <h2 className="mb-3 font-bold text-primary">Page 3 — {refConfig.titreResultat}</h2>
                 <table className="w-full text-sm">
+                  <thead className="border-b border-surface-border text-xs uppercase text-foreground-muted">
+                    <tr><th className="py-2 text-left">Réf</th><th className="py-2 text-left">Libellés</th><th className="py-2 text-center">Note</th><th className="py-2 text-right">Exercice N</th><th className="py-2 text-right">Exercice N-1</th></tr>
+                  </thead>
                   <tbody className="divide-y divide-surface-border">
                     {normal.compteResultat.ressources.map((r) => (
-                      <tr key={r.ref}><td className="py-1.5 font-mono text-xs">{r.ref}</td><td className="py-1.5">{r.libelle}</td><td className="py-1.5 text-right text-success font-medium tabular-nums">{fmtRef(r.montant)}</td></tr>
+                      <tr key={r.ref}><td className="py-1.5 font-mono text-xs">{r.ref}</td><td className="py-1.5">{r.libelle}</td><td className="py-1.5 text-center font-mono text-xs text-foreground-muted">{r.note}</td><td className="py-1.5 text-right text-success font-medium tabular-nums">{fmtRef(r.montant)}</td><td className="py-1.5 text-right text-foreground-muted tabular-nums">{fmtRef(r.montantN1)}</td></tr>
                     ))}
-                    <tr className="font-bold bg-sidebar"><td colSpan={2} className="py-2">{refConfig.labelRessources}</td><td className="py-2 text-right text-success tabular-nums">{fmtRef(normal.compteResultat.totalRessources)}</td></tr>
+                    <tr className="font-bold bg-sidebar"><td colSpan={3} className="py-2">{refConfig.labelRessources}</td><td className="py-2 text-right text-success tabular-nums">{fmtRef(normal.compteResultat.totalRessources)}</td><td className="py-2 text-right tabular-nums">0</td></tr>
                     {normal.compteResultat.emplois.map((e) => (
-                      <tr key={e.ref}><td className="py-1.5 font-mono text-xs">{e.ref}</td><td className="py-1.5">{e.libelle}</td><td className="py-1.5 text-right text-danger font-medium tabular-nums">{fmtRef(e.montant)}</td></tr>
+                      <tr key={e.ref}><td className="py-1.5 font-mono text-xs">{e.ref}</td><td className="py-1.5">{e.libelle}</td><td className="py-1.5 text-center font-mono text-xs text-foreground-muted">{e.note}</td><td className="py-1.5 text-right text-danger font-medium tabular-nums">{fmtRef(e.montant)}</td><td className="py-1.5 text-right text-foreground-muted tabular-nums">{fmtRef(e.montantN1)}</td></tr>
                     ))}
-                    <tr className="font-bold bg-sidebar"><td colSpan={2} className="py-2">{refConfig.labelEmplois}</td><td className="py-2 text-right text-danger tabular-nums">{fmtRef(normal.compteResultat.totalEmplois)}</td></tr>
-                    <tr className="font-bold bg-accent-clair/50"><td colSpan={2} className="py-2.5">{refConfig.labelResultat}</td><td className="py-2.5 text-right text-primary tabular-nums">{fmtRef(normal.compteResultat.excedentOuDeficit)}</td></tr>
+                    <tr className="font-bold bg-sidebar"><td colSpan={3} className="py-2">{refConfig.labelEmplois}</td><td className="py-2 text-right text-danger tabular-nums">{fmtRef(normal.compteResultat.totalEmplois)}</td><td className="py-2 text-right tabular-nums">0</td></tr>
+                    <tr className="font-bold bg-accent-clair/50"><td colSpan={3} className="py-2.5">{refConfig.labelResultat}</td><td className="py-2.5 text-right text-primary tabular-nums">{fmtRef(normal.compteResultat.excedentOuDeficit)}</td><td className="py-2.5 text-right tabular-nums">0</td></tr>
                   </tbody>
                 </table>
               </div>

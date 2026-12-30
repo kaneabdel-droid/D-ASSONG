@@ -177,27 +177,37 @@ export function imprimerRecuCotisationPDF(db: DAssongDatabase, cot: Cotisation, 
 
 export function imprimerRapportBeneficiairePDF(db: DAssongDatabase) {
   const doc = new jsPDF()
+  const totalBens = db.beneficiaires.length
+  const nbJeunes = db.beneficiaires.filter((b) => b.age != null && b.age <= 35).length
+  const pctJeunes = totalBens > 0 ? Math.round((nbJeunes / totalBens) * 100) : 0
+
   doc.setFontSize(14)
   doc.text(`RAPPORT BÉNÉFICIAIRES PAR PROGRAMME, PROJET, GENRE & ÂGE`, 14, 18)
   doc.setFontSize(9.5)
-  doc.text(`${db.organisation.nom} | Total bénéficiaires : ${db.beneficiaires.length} | Édité le ${new Date().toLocaleDateString('fr-FR')}`, 14, 24)
+  doc.text(
+    `${db.organisation.nom} | Total : ${totalBens} | Part des bénéficiaires jeunes (≤ 35 ans) : ${nbJeunes}/${totalBens} (${pctJeunes}%) | ${new Date().toLocaleDateString('fr-FR')}`,
+    14,
+    24
+  )
 
   // 1. Synthèse par Programme
   const parProgramme = db.programmes.map((prog) => {
     const projetsIds = db.projets.filter((p) => p.programme_id === prog.id).map((p) => p.id)
     const bens = db.beneficiaires.filter((b) => projetsIds.includes(b.projet_id))
+    const j = bens.filter((b) => b.age != null && b.age <= 35).length
+    const pJ = bens.length > 0 ? Math.round((j / bens.length) * 100) : 0
     return [
       `${prog.code} — ${prog.nom}`,
       String(bens.length),
       String(bens.filter((b) => b.genre === 'F').length),
       String(bens.filter((b) => b.genre === 'M').length),
-      String(bens.filter((b) => b.genre === 'Mixte').length),
+      `${j} (${pJ}%)`,
     ]
   })
   autoTable(doc, {
     startY: 30,
-    head: [['Programme', 'Total Bén.', 'Femmes/F', 'Hommes', 'Mixte']],
-    body: parProgramme.length ? parProgramme : [['Aucun programme', String(db.beneficiaires.length), '-', '-', '-']],
+    head: [['Programme', 'Total Bén.', 'Femmes/F', 'Hommes', 'Part Jeunes (≤35)']],
+    body: parProgramme.length ? parProgramme : [['Aucun programme', String(totalBens), '-', '-', `${nbJeunes} (${pctJeunes}%)`]],
   })
 
   // 2. Synthèse par Projet
@@ -205,17 +215,20 @@ export function imprimerRapportBeneficiairePDF(db: DAssongDatabase) {
   const parProjet = db.projets.map((pr) => {
     const prog = db.programmes.find((pg) => pg.id === pr.programme_id)
     const bens = db.beneficiaires.filter((b) => b.projet_id === pr.id)
+    const j = bens.filter((b) => b.age != null && b.age <= 35).length
+    const pJ = bens.length > 0 ? Math.round((j / bens.length) * 100) : 0
     return [
       `${pr.code} — ${pr.nom}`,
       prog?.code || '—',
       String(bens.length),
       String(bens.filter((b) => b.genre === 'F').length),
       String(bens.filter((b) => b.genre === 'M').length),
+      `${j} (${pJ}%)`,
     ]
   })
   autoTable(doc, {
     startY: yProg,
-    head: [['Projet', 'Programme', 'Total Bén.', 'Femmes/F', 'Hommes']],
+    head: [['Projet', 'Programme', 'Total Bén.', 'Femmes/F', 'Hommes', 'Part Jeunes (≤35)']],
     body: parProjet,
   })
 
@@ -228,8 +241,11 @@ export function imprimerRapportBeneficiairePDF(db: DAssongDatabase) {
   }
   autoTable(doc, {
     startY: yProj,
-    head: [['Tranche d’âge', 'Effectif']],
-    body: Array.from(parTranche.entries()).map(([k, v]) => [k, String(v)]),
+    head: [['Tranche d’âge', 'Effectif', 'Part (%)']],
+    body: [
+      ...Array.from(parTranche.entries()).map(([k, v]) => [k, String(v), `${totalBens > 0 ? Math.round((v / totalBens) * 100) : 0}%`]),
+      ['Part des bénéficiaires jeunes (≤ 35 ans)', String(nbJeunes), `${pctJeunes}%`],
+    ],
   })
 
   // 4. Liste détaillée avec Programme & Projet

@@ -17,6 +17,11 @@ export function exporterRapportActivitesEtFinancierPDF(db: DAssongDatabase) {
   const totalBudPrev = db.lignes_budgetaires.reduce((s, x) => s + x.montant_prevu, 0)
   const totalBudDec = db.lignes_budgetaires.reduce((s, x) => s + x.montant_decaisse, 0)
   const totalTreso = db.comptes_tresorerie.reduce((s, x) => s + x.solde_actuel, 0)
+  const totalBens = db.beneficiaires.length
+  const nbFemmes = db.beneficiaires.filter((b) => b.genre === 'F').length
+  const nbJeunes = db.beneficiaires.filter((b) => b.age != null && b.age <= 35).length
+  const pctFemmes = totalBens > 0 ? Math.round((nbFemmes / totalBens) * 100) : 0
+  const pctJeunes = totalBens > 0 ? Math.round((nbJeunes / totalBens) * 100) : 0
 
   autoTable(doc, {
     startY: 32,
@@ -27,7 +32,8 @@ export function exporterRapportActivitesEtFinancierPDF(db: DAssongDatabase) {
       ['Exécution budgétaire (Décaissé / Prévu)', `${fmt(totalBudDec)} / ${fmt(totalBudPrev)} (${totalBudPrev ? Math.round((totalBudDec / totalBudPrev) * 100) : 0}%)`],
       ['Solde global de trésorerie', fmt(totalTreso)],
       ['Activités réalisées / prévues', `${db.activites.filter((a) => a.statut === 'realisee').length} / ${db.activites.length}`],
-      ['Bénéficiaires enregistrés', `${db.beneficiaires.length} (${db.beneficiaires.filter((b) => b.genre === 'F').length} Femmes / Groupements F)`],
+      ['Bénéficiaires enregistrés', `${totalBens} (${nbFemmes} Femmes — ${pctFemmes}%)`],
+      ['Part des bénéficiaires jeunes (≤ 35 ans)', `${nbJeunes} / ${totalBens} (${pctJeunes}%)`],
     ],
   })
 
