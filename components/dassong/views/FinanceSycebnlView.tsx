@@ -894,7 +894,19 @@ export function FinanceSycebnlView({
               <span>Inclure notes vides ({nbNotesVides})</span>
             </label>
             <button
-              onClick={() => exporterLiasseSycebnlPDF({ organisation: db.organisation, regime: regimeVue, referentiel: refPays, normal, smt, notesReglementaires: notesAffichees })}
+              onClick={() =>
+                exporterLiasseSycebnlPDF({
+                  organisation: db.organisation,
+                  regime: regimeVue,
+                  referentiel: refPays,
+                  normal,
+                  smt,
+                  notesReglementaires: notesAffichees,
+                  comptesBanque: db.comptes_tresorerie
+                    .filter((c) => c.type_compte === 'banque')
+                    .map((c) => ({ banque: c.intitule, numero: c.numero_compte || c.code })),
+                })
+              }
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
             >
               <Download className="h-4 w-4" /> Exporter Liasse PDF
@@ -991,19 +1003,122 @@ export function FinanceSycebnlView({
           </div>
         )}
 
-        {/* PAGE 1 : Fiches d'identification R01 & R02 */}
+        {/* PAGE 1 : FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS (ZA–ZI) */}
         {showPage('p1') && (
-          <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-4">
-            <h2 className="font-bold text-primary">Page 1 — R01 & R02 : Fiches Signalétique, d’Identification & Gouvernance</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
-              <div><span className="text-xs text-foreground-muted block">Désignation & Sigle (R01)</span><strong>{db.organisation.nom} ({db.organisation.sigle || '—'})</strong></div>
-              <div><span className="text-xs text-foreground-muted block">N° Récépissé / NIF</span><strong>{db.organisation.numero_recepisse || '—'}</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Exercice clos le / Durée</span><strong>31/12/{db.organisation.exercice_courant} (12 mois)</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Référentiel & Cadre (R02)</span><strong>{refConfig.nomCourt} ({regimeVue.toUpperCase()})</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Forme juridique</span><strong>{db.organisation.type_structure.replace('_', ' ').toUpperCase()}</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Pays & Adresse</span><strong>{db.organisation.pays} — {db.organisation.adresse || '—'}</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Contact</span><strong>{db.organisation.telephone || '—'} · {db.organisation.email || '—'}</strong></div>
-              <div><span className="text-xs text-foreground-muted block">Autorité / Devise</span><strong>{refConfig.autorite} ({refConfig.devise})</strong></div>
+          <div className="rounded-xl border border-surface-border bg-surface p-5 space-y-4 text-xs">
+            <h2 className="text-center text-sm font-extrabold uppercase text-primary">
+              FICHE D’IDENTIFICATION ET RENSEIGNEMENTS DIVERS
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse border border-surface-border">
+                <tbody>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-semibold">Dénomination sociale :</td>
+                    <td className="border-r border-surface-border p-2 font-bold" colSpan={3}>{db.organisation.nom}</td>
+                    <td className="border-r border-surface-border p-2 font-semibold">Sigle usuel :</td>
+                    <td className="p-2 font-bold">{db.organisation.sigle || '—'}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-semibold">Adresse :</td>
+                    <td className="p-2" colSpan={5}>{db.organisation.adresse || '—'}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-semibold">N° d’identification fiscale :</td>
+                    <td className="border-r border-surface-border p-2">{db.organisation.numero_recepisse || '—'}</td>
+                    <td className="border-r border-surface-border p-2 font-semibold">Exercice clos le :</td>
+                    <td className="border-r border-surface-border p-2 font-bold">31/12/{db.organisation.exercice_courant}</td>
+                    <td className="border-r border-surface-border p-2 font-semibold">Durée (mois) :</td>
+                    <td className="p-2 font-bold">12</td>
+                  </tr>
+                  <tr className="border-b border-surface-border bg-sidebar/50">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZA</td>
+                    <td className="border-r border-surface-border p-2 font-semibold">EXERCICE COMPTABLE :</td>
+                    <td className="border-r border-surface-border p-2">DU : 01/01/{db.organisation.exercice_courant}</td>
+                    <td className="p-2" colSpan={3}>AU : 31/12/{db.organisation.exercice_courant}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZB</td>
+                    <td className="border-r border-surface-border p-2 font-semibold">DATE D’ARRETE EFFECTIF DES COMPTES :</td>
+                    <td className="p-2" colSpan={4}>31/12/{db.organisation.exercice_courant}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZC</td>
+                    <td className="border-r border-surface-border p-2 font-semibold">EXERCICE PRECEDENT CLOS LE :</td>
+                    <td className="border-r border-surface-border p-2">31/12/{db.organisation.exercice_courant - 1}</td>
+                    <td className="p-2" colSpan={3}>DUREE EXERCICE PRECEDENT EN MOIS : 12</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZD</td>
+                    <td className="border-r border-surface-border p-2">Greffe : {db.organisation.greffe || '—'}</td>
+                    <td className="border-r border-surface-border p-2" colSpan={2}>N° Registre / Récépissé : {db.organisation.numero_rccm || db.organisation.numero_recepisse || '—'}</td>
+                    <td className="p-2" colSpan={2}>N° Répertoire : {db.organisation.numero_repertoire || '—'}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZE</td>
+                    <td className="border-r border-surface-border p-2">N° Caisse sociale : {db.organisation.numero_caisse_sociale || '—'}</td>
+                    <td className="border-r border-surface-border p-2" colSpan={2}>Code Importateur : —</td>
+                    <td className="p-2" colSpan={2}>Code activité : {db.organisation.code_activite || '—'}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZF</td>
+                    <td className="border-r border-surface-border p-2 font-bold" colSpan={3}>{db.organisation.nom}</td>
+                    <td className="p-2" colSpan={2}>Sigle : {db.organisation.sigle || '—'}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZG</td>
+                    <td className="border-r border-surface-border p-2">Tél. : {db.organisation.telephone || '—'}</td>
+                    <td className="border-r border-surface-border p-2">BP : {db.organisation.boite_postale || '—'}</td>
+                    <td className="p-2" colSpan={3}>Ville : {db.organisation.ville || db.organisation.pays}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZH</td>
+                    <td className="p-2" colSpan={5}>Adresse géographique complète : {db.organisation.adresse || '—'} ({db.organisation.pays})</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-mono font-bold">ZI</td>
+                    <td className="border-r border-surface-border p-2 font-semibold" colSpan={4}>{db.organisation.activite_principale || db.organisation.type_structure.replace('_', ' ')}</td>
+                    <td className="p-2">% capac. util. : 100</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-semibold" colSpan={2}>Personne à contacter :</td>
+                    <td className="p-2" colSpan={4}>{db.organisation.personne_contact || db.organisation.nom}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-semibold" colSpan={2}>Comptable / Expert-comptable :</td>
+                    <td className="p-2" colSpan={4}>{db.organisation.expert_comptable || 'Service Comptable Interne'}</td>
+                  </tr>
+                  <tr className="border-b border-surface-border">
+                    <td className="border-r border-surface-border p-2 font-semibold" colSpan={2}>Commissaires aux comptes :</td>
+                    <td className="p-2" colSpan={4}>{db.organisation.commissaires_comptes || '—'}</td>
+                  </tr>
+                  <tr>
+                    <td className="border-r border-surface-border p-2" colSpan={4}>
+                      <strong>États financiers certifiés :</strong> ☐ Non assujettie · ☐ Non (refus) · ☐ Oui avec réserves · ☐ Oui sans réserves
+                    </td>
+                    <td className="p-2" colSpan={2}>
+                      <strong>Approuvés par l’AG :</strong> ☐ Non · ☐ Oui
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded border border-surface-border p-3 space-y-1.5">
+                <div><strong>Nom du signataire :</strong> {db.organisation.signataire_nom || 'Direction / Présidence'}</div>
+                <div><strong>Qualité du signataire :</strong> {db.organisation.signataire_qualite || 'Président(e) / Directeur(trice)'}</div>
+                <div className="text-foreground-muted pt-1">Date de signature : ..............................</div>
+                <div className="text-foreground-muted pt-3">Signature :</div>
+              </div>
+              <div className="rounded border border-surface-border p-3">
+                <div className="font-bold pb-1.5 border-b border-surface-border mb-1.5">Domiciliations bancaires</div>
+                {db.comptes_tresorerie.filter((c) => c.type_compte === 'banque').map((b) => (
+                  <div key={b.id} className="flex justify-between py-1 border-b border-surface-border/50">
+                    <span className="font-medium">{b.intitule}</span>
+                    <span className="font-mono">{b.numero_compte || b.code}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}

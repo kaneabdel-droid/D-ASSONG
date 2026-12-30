@@ -460,8 +460,9 @@ export function exporterLiasseSycebnlPDF(params: {
   normal?: EtatsSycebnlNormal
   smt?: EtatsSycebnlSmt
   notesReglementaires?: NoteAnnexeItem[]
+  comptesBanque?: { banque: string; numero: string }[]
 }) {
-  const { organisation, regime, normal, smt, notesReglementaires } = params
+  const { organisation, regime, normal, smt, notesReglementaires, comptesBanque = [] } = params
   const ref = REFERENTIELS_ONG[params.referentiel || 'OHADA']
   const doc = new jsPDF()
   const fmt = (n: number) => formatMontantEspace(n, ref.devise)
@@ -573,39 +574,53 @@ export function exporterLiasseSycebnlPDF(params: {
   doc.text("Signature de l'agent et cachet du service", 152, 248, { align: 'center' })
   doc.line(108, 250, 196, 250)
 
-  // PAGE 1 : Fiches d'identification réglementaires (R01 & R02)
+  // PAGE 1 : FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS (Modèle officiel ZA–ZI)
   doc.addPage()
-  doc.setFontSize(13)
+  doc.setFontSize(11.5)
   doc.setFont('helvetica', 'bold')
-  doc.text(ref.titreLiasse, 14, 16)
+  doc.text("FICHE D'IDENTIFICATION ET RENSEIGNEMENTS DIVERS", 105, 14, { align: 'center' })
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9.5)
-  doc.text(`Système : ${regime === 'normal' ? 'Système Normal' : 'Système Minimal de Trésorerie (SMT)'} | Exercice clos le 31/12/${organisation.exercice_courant} | Durée : 12 mois`, 14, 22)
 
   autoTable(doc, {
-    startY: 28,
-    head: [['R01 — FICHE SIGNALÉTIQUE & D’IDENTIFICATION DE L’ENTITÉ', 'Renseignements officiels']],
+    startY: 19,
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 1.5 },
     body: [
-      ['Désignation complète de l’entité', organisation.nom],
-      ['Sigle usuel', organisation.sigle || '—'],
-      ['Forme juridique / Catégorie', organisation.type_structure.replace('_', ' ').toUpperCase()],
-      ['N° Récépissé / Agrément / NIF', organisation.numero_recepisse || '—'],
-      ['Pays & Adresse géographique', `${organisation.pays} — ${organisation.adresse || '—'}`],
-      ['Téléphone & Email', `${organisation.telephone || '—'} · ${organisation.email || '—'}`],
-      ['Exercice comptable clos le', `31/12/${organisation.exercice_courant} (Durée : 12 mois)`],
-      ['Référentiel comptable appliqué', `${ref.norme} (${ref.autorite})`],
-      ['Monnaie de tenue des comptes', ref.devise],
+      ['Dénomination sociale de l’entité :', { content: organisation.nom, colSpan: 3, styles: { fontStyle: 'bold' } }, 'Sigle :', organisation.sigle || '—'],
+      ['Adresse :', { content: organisation.adresse || '—', colSpan: 5 }],
+      ['N° d’identification fiscale :', organisation.numero_recepisse || '—', 'Exercice clos le :', `31/12/${organisation.exercice_courant}`, 'Durée (en mois) :', '12'],
+      ['ZA', 'EXERCICE COMPTABLE :', 'DU :', `01/01/${organisation.exercice_courant}`, 'AU :', `31/12/${organisation.exercice_courant}`],
+      ['ZB', "DATE D'ARRETE EFFECTIF DES COMPTES :", { content: `31/12/${organisation.exercice_courant}`, colSpan: 4 }],
+      ['ZC', 'EXERCICE PRECEDENT CLOS LE :', `31/12/${organisation.exercice_courant - 1}`, 'DUREE EXERCICE PRECEDENT EN MOIS :', { content: '12', colSpan: 2 }],
+      ['ZD', `Greffe : ${organisation.greffe || '—'}`, `N° RCCM / Récépissé : ${organisation.numero_rccm || organisation.numero_recepisse || '—'}`, { content: `N° Répertoire : ${organisation.numero_repertoire || '—'}`, colSpan: 3 }],
+      ['ZE', `N° Caisse sociale : ${organisation.numero_caisse_sociale || '—'}`, 'N° Code Importateur : —', { content: `Code activité principale : ${organisation.code_activite || '—'}`, colSpan: 3 }],
+      ['ZF', { content: `Désignation : ${organisation.nom}`, colSpan: 3 }, 'Sigle :', organisation.sigle || '—'],
+      ['ZG', `Tél. : ${organisation.telephone || '—'}`, 'Télécopie : —', `BP : ${organisation.boite_postale || '—'}`, 'Ville :', organisation.ville || organisation.pays],
+      ['ZH', { content: `Adresse géographique complète : ${organisation.adresse || '—'} (${organisation.pays})`, colSpan: 5 }],
+      ['ZI', { content: `Activité principale : ${organisation.activite_principale || organisation.type_structure.replace('_', ' ')}`, colSpan: 3 }, '% capac. util. :', '100'],
+      ['', 'Personne à contacter (informations complémentaires) :', { content: organisation.personne_contact || organisation.nom, colSpan: 4 }],
+      ['', 'Professionnel / Cabinet comptable ayant établi les états :', { content: organisation.expert_comptable || 'Service Comptable Interne', colSpan: 4 }],
+      ['', 'Noms et adresses du ou des commissaires aux comptes :', { content: organisation.commissaires_comptes || '—', colSpan: 4 }],
+      [
+        '',
+        { content: 'Etats financiers certifiés :  [ ] Non assujettie   [ ] Non (refus)   [ ] Oui avec réserves   [ ] Oui sans réserves', colSpan: 3 },
+        { content: 'Approuvés par l’AG :  [ ] Non   [ ] Oui', colSpan: 2 },
+      ],
     ],
   })
 
-  const yR02 = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6
+  const yBottomId = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 4
   autoTable(doc, {
-    startY: yR02,
-    head: [['R02 — CADRE INSTITUTIONNEL & GOUVERNANCE', 'Mentions']],
+    startY: yBottomId,
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 1.8 },
+    head: [['Signataire des états financiers', 'Domiciliations bancaires : Banque', 'Numéro de compte']],
     body: [
-      ['Régime de présentation', regime === 'normal' ? 'Système Normal (Bilan, Résultat, TFT, Notes Annexes)' : 'Système Minimal de Trésorerie (SMT)'],
-      ['Cadre des Notes Annexes', organisation.type_structure === 'projet_developpement' ? 'Projets & Programmes (Notes 1 à 24)' : 'Associations, ONG & Ordres Professionnels (Notes 1 à 35)'],
-      ['Établi via', 'D-ASSONG — Suite DembaSolution'],
+      [
+        `Nom : ${organisation.signataire_nom || 'Direction / Présidence'}\nQualité : ${organisation.signataire_qualite || 'Président(e) / Directeur(trice)'}\nDate de signature : ....................\nSignature :`,
+        comptesBanque.length ? comptesBanque.map((b) => b.banque).join('\n') : 'Caisse / Banque principale',
+        comptesBanque.length ? comptesBanque.map((b) => b.numero).join('\n') : '—',
+      ],
     ],
   })
 

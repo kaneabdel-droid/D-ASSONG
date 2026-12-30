@@ -13,6 +13,19 @@ export interface OrganisationConfig {
   telephone: string
   email: string
   exercice_courant: number
+  greffe?: string
+  numero_rccm?: string
+  numero_repertoire?: string
+  numero_caisse_sociale?: string
+  code_activite?: string
+  ville?: string
+  boite_postale?: string
+  activite_principale?: string
+  personne_contact?: string
+  expert_comptable?: string
+  commissaires_comptes?: string
+  signataire_nom?: string
+  signataire_qualite?: string
 }
 
 export interface UtilisateurLocal {
