@@ -216,6 +216,7 @@ function sumAccounts(ecritures: EcritureInput[], prefixes: string[], mode: 'debi
 export function calculerSycebnlNormal(params: {
   exercice: number
   ecritures: EcritureInput[]
+  bilanOuverture?: LigneBilanOuverture[]
   investissements: InvestissementInput[]
   subventions: SubventionInput[]
   dons?: DotationDon[]
@@ -233,6 +234,7 @@ export function calculerSycebnlNormal(params: {
   const {
     exercice,
     ecritures,
+    bilanOuverture = [],
     investissements,
     subventions,
     dons = [],
@@ -248,40 +250,89 @@ export function calculerSycebnlNormal(params: {
     modeNotes = 'association_ordre',
   } = params
 
-  const immoBrut = investissements.reduce((s, i) => s + Number(i.valeur_origine || 0), 0)
-  const immoAmort = investissements.reduce((s, i) => s + Number(i.amortissement_cumule || 0), 0)
-  const immoNet = Math.max(0, immoBrut - immoAmort)
+  const balance = calculerBalanceGenerale(ecritures, bilanOuverture)
 
-  const creancesBailleurs = subventions.reduce(
-    (s, sub) => s + Math.max(0, Number(sub.montant_accorde) - Number(sub.montant_recu)),
-    0
-  )
-  const autresCreances = Math.max(0, sumAccounts(ecritures, ['41', '42', '46', '47'], 'debit-credit'))
-  const tresorerieActif = Math.max(0, soldeTresorerieActuel)
+  let immoBrut = 0
+  let immoAmort = 0
+  let creancesBailleurs = 0
+  let autresCreances = 0
+  let tresorerieActif = 0
 
-  // Ressources & Emplois (Classes 7 et 6)
-  const cotisations = Math.max(0, sumAccounts(ecritures, ['756', '70'], 'credit-debit'))
-  const subventionsExploit = Math.max(0, sumAccounts(ecritures, ['71'], 'credit-debit'))
-  const donsLegs = Math.max(0, sumAccounts(ecritures, ['754', '758'], 'credit-debit'))
-  const reprisesFondsDedies = Math.max(0, sumAccounts(ecritures, ['79'], 'credit-debit'))
-  const produitsFinanciers = Math.max(0, sumAccounts(ecritures, ['77'], 'credit-debit'))
+  let cotisations = 0
+  let subventionsExploit = 0
+  let donsLegs = 0
+  let reprisesFondsDedies = 0
+  let produitsFinanciers = 0
 
-  const achatsFournitures = Math.max(0, sumAccounts(ecritures, ['60'], 'debit-credit'))
-  const servicesExterieurs = Math.max(0, sumAccounts(ecritures, ['61', '62', '63'], 'debit-credit'))
-  const chargesPersonnel = Math.max(0, sumAccounts(ecritures, ['66'], 'debit-credit'))
-  const aidesBoursesBenevoles = Math.max(0, sumAccounts(ecritures, ['65'], 'debit-credit'))
-  const dotationsAmort = Math.max(0, sumAccounts(ecritures, ['68'], 'debit-credit'))
+  let achatsFournitures = 0
+  let servicesExterieurs = 0
+  let chargesPersonnel = 0
+  let aidesBoursesBenevoles = 0
+  let dotationsAmort = 0
 
+  let fondsAssociatifs = 0
+  let reserves = 0
+  let subventionsInvest = 0
+  let fondsDedies = 0
+  let dettesFournisseursEtAutres = 0
+
+  if (balance.lignes.length > 0) {
+    for (const row of balance.lignes) {
+      const c = row.compte.trim()
+      const net = row.clotureDebit - row.clotureCredit // >0 solde débiteur, <0 solde créditeur
+      const creditNet = -net
+
+      if (c.startsWith('7') || ['82', '84', '86', '88'].some((p) => c.startsWith(p))) {
+        if (c.startsWith('756') || c.startsWith('70')) cotisations += creditNet
+        else if (c.startsWith('71')) subventionsExploit += creditNet
+        else if (c.startsWith('78') || c.startsWith('79')) reprisesFondsDedies += creditNet
+        else if (c.startsWith('77') || c.startsWith('8')) produitsFinanciers += creditNet
+        else donsLegs += creditNet
+      } else if (c.startsWith('6') || c.startsWith('8')) {
+        if (c.startsWith('60')) achatsFournitures += net
+        else if (c.startsWith('61') || c.startsWith('62') || c.startsWith('63')) servicesExterieurs += net
+        else if (c.startsWith('66')) chargesPersonnel += net
+        else if (c.startsWith('68')) dotationsAmort += net
+        else aidesBoursesBenevoles += net
+      } else if (c.startsWith('2')) {
+        if (c.startsWith('28') || c.startsWith('29')) immoAmort += creditNet
+        else immoBrut += net
+      } else if (c.startsWith('3') || c.startsWith('41') || c.startsWith('45')) {
+        if (net >= 0) creancesBailleurs += net
+        else dettesFournisseursEtAutres += creditNet
+      } else if (c.startsWith('4')) {
+        if (net >= 0) autresCreances += net
+        else dettesFournisseursEtAutres += creditNet
+      } else if (c.startsWith('5')) {
+        if (net >= 0) tresorerieActif += net
+        else dettesFournisseursEtAutres += creditNet
+      } else if (c.startsWith('10')) {
+        fondsAssociatifs += creditNet
+      } else if (c.startsWith('11') || c.startsWith('12')) {
+        reserves += creditNet
+      } else if (c.startsWith('13') || c.startsWith('14') || c.startsWith('15')) {
+        subventionsInvest += creditNet
+      } else if (c.startsWith('1')) {
+        fondsDedies += creditNet
+      } else {
+        if (net >= 0) autresCreances += net
+        else dettesFournisseursEtAutres += creditNet
+      }
+    }
+  } else {
+    immoBrut = investissements.reduce((s, i) => s + Number(i.valeur_origine || 0), 0)
+    immoAmort = investissements.reduce((s, i) => s + Number(i.amortissement_cumule || 0), 0)
+    creancesBailleurs = subventions.reduce(
+      (s, sub) => s + Math.max(0, Number(sub.montant_accorde) - Number(sub.montant_recu)),
+      0
+    )
+    tresorerieActif = Math.max(0, soldeTresorerieActuel)
+  }
+
+  const immoNet = immoBrut - immoAmort
   const totalRessources = cotisations + subventionsExploit + donsLegs + reprisesFondsDedies + produitsFinanciers
   const totalEmplois = achatsFournitures + servicesExterieurs + chargesPersonnel + aidesBoursesBenevoles + dotationsAmort
   const excedentOuDeficit = totalRessources - totalEmplois
-
-  // Passif
-  const fondsAssociatifs = Math.max(0, sumAccounts(ecritures, ['10'], 'credit-debit'))
-  const reserves = Math.max(0, sumAccounts(ecritures, ['11', '12'], 'credit-debit'))
-  const subventionsInvest = Math.max(0, sumAccounts(ecritures, ['14'], 'credit-debit'))
-  const fondsDedies = Math.max(0, sumAccounts(ecritures, ['167', '19'], 'credit-debit'))
-  const dettesFournisseursEtAutres = Math.max(0, sumAccounts(ecritures, ['40', '42', '43', '44'], 'credit-debit'))
 
   const isProjet = modeNotes === 'projet'
 
@@ -551,25 +602,25 @@ export function exporterLiasseSycebnlPDF(params: {
   const docsDepos =
     ref.code === 'NG' || ref.code === 'GH'
       ? [
-          'Entity Identification & Statutory Particulars',
-          'Statement of Financial Position',
-          'Statement of Financial Performance',
-          'Statement of Cash Flows',
-          'Notes to the Financial Statements',
-        ]
+        'Entity Identification & Statutory Particulars',
+        'Statement of Financial Position',
+        'Statement of Financial Performance',
+        'Statement of Cash Flows',
+        'Notes to the Financial Statements',
+      ]
       : regime === 'normal'
         ? [
-            "Fiche d'identification et renseignements divers",
-            'Bilan',
-            ref.code === 'MA' ? 'Compte de Produits et Charges (CPC)' : 'Compte de résultat',
-            ref.code === 'MA' ? 'Tableau des Emplois et Ressources (TER)' : 'Tableau des flux de trésorerie',
-            ref.code === 'MA' ? 'ETIC (Notes annexes)' : 'Notes annexées',
-          ]
+          "Fiche d'identification et renseignements divers",
+          'Bilan',
+          ref.code === 'MA' ? 'Compte de Produits et Charges (CPC)' : 'Compte de résultat',
+          ref.code === 'MA' ? 'Tableau des Emplois et Ressources (TER)' : 'Tableau des flux de trésorerie',
+          ref.code === 'MA' ? 'ETIC (Notes annexes)' : 'Notes annexées',
+        ]
         : [
-            "Fiche d'identification et renseignements divers",
-            'État des Recettes & Dépenses (SMT)',
-            'État simplifié des Biens, Créances & Dons',
-          ]
+          "Fiche d'identification et renseignements divers",
+          'État des Recettes & Dépenses (SMT)',
+          'État simplifié des Biens, Créances & Dons',
+        ]
   docsDepos.forEach((lbl, idx) => {
     const yRow = 207 + idx * 7
     doc.setFontSize(8.2)

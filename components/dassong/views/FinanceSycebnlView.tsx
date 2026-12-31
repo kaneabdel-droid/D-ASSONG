@@ -818,6 +818,7 @@ export function FinanceSycebnlView({
     const normal = calculerSycebnlNormal({
       exercice: db.organisation.exercice_courant,
       ecritures: db.ecritures_comptables,
+      bilanOuverture: db.bilan_ouverture || [],
       investissements: db.investissements,
       subventions: db.subventions,
       dons: db.dotations_dons,
